@@ -5,7 +5,8 @@ A web app for editing PDFs in the browser. Upload a PDF, edit it, and download t
 ## Features
 
 - **Upload**: click to browse, or drag and drop a PDF anywhere on the page
-- **Edit existing text**: click any text already in the PDF and change the letters. The app detects the original font (e.g. `Arial-BoldMT`), size and colour, uses the closest matching font, and keeps the background colour. If the edited text gets longer or shorter, the rest of the line moves with it. Click edited text again at any time to keep editing it.
+- **Edit existing text**: click any text already in the PDF and change the letters. The app detects the original font (e.g. `Arial-BoldMT`), size and colour, uses the closest matching font, and keeps the background colour. If the edited text gets longer or shorter, the rest of the line moves with it. Click edited text again at any time to keep editing it. Numbers such as `2,000.00` stay right-aligned, so they grow to the left and stay inside their column.
+- **Move text**: in Edit text, drag any text, original or edited, to move it. Or select it and use the arrow keys or the **Move** buttons to nudge it by 1pt (hold Shift for 10pt).
 - **Add text**: click anywhere to type, with a choice of font, size and colour. Click it again with Add text or Edit text, or double-click it with Select, to change it later.
 - **Lines**: draw straight solid, dashed or dotted lines. They snap to horizontal or vertical, and Shift snaps to 45°. Click a line already in the PDF to copy its exact style (width, colour, dash pattern).
 - **Underlines and borders are kept**: when you edit text that sits on a line, a table border or a dotted fill-in line, the line is redrawn over the patch instead of being whited out.
@@ -29,6 +30,7 @@ A web app for editing PDFs in the browser. Upload a PDF, edit it, and download t
 | `V` `T` `D` `H` `W` `R` | Select, Add text, Draw, Highlight, White-out, Box |
 | `I` | Insert image |
 | `Delete` / `Backspace` | Delete the selected item |
+| Arrow keys | Move the selected item 1pt (Shift: 10pt) |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+Enter` | Finish typing text |
 | `Ctrl+S` | Download PDF |

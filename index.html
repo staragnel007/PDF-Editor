@@ -92,6 +92,14 @@
         <label title="Line width (pt)"><input type="number" id="strokeWidth" min="0.25" max="50" step="0.25" value="2" /><small>pt</small></label>
       </div>
 
+      <div class="group nudge" id="nudgeGroup" role="group" aria-label="Move selected item" title="Move the selected item 1pt (hold Shift for 10pt). Arrow keys work too.">
+        <span class="nudge-label">Move</span>
+        <button class="icon" data-nudge="-1,0" title="Move left (←)" disabled><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="icon" data-nudge="1,0" title="Move right (→)" disabled><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="icon" data-nudge="0,-1" title="Move up (↑)" disabled><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+        <button class="icon" data-nudge="0,1" title="Move down (↓)" disabled><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+
       <div class="group" role="group" aria-label="History and view">
         <button class="icon" id="undoBtn" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4 7a9 9 0 1 1-1 7"/></svg></button>
         <button class="icon" id="redoBtn" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="M15 7h5V2M20 7a9 9 0 1 0 1 7"/></svg></button>

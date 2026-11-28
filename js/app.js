@@ -43,7 +43,7 @@ const els = {
   landing: $('landing'), dropzone: $('dropzone'), viewer: $('viewer'),
   toolbar: $('toolbar'), actions: $('actions'),
   fileInput: $('fileInput'), imageInput: $('imageInput'),
-  fontInfo: $('fontInfo'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
+  fontInfo: $('fontInfo'), nudgeGroup: $('nudgeGroup'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
   preview: $('preview'), previewPages: $('previewPages'), previewInfo: $('previewInfo'),
   tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
   undo: $('undoBtn'), redo: $('redoBtn'), del: $('deleteBtn'),
@@ -501,6 +501,7 @@ function updateButtons() {
   els.undo.disabled = !state.undo.length;
   els.redo.disabled = !state.redo.length;
   els.del.disabled = !state.selected;
+  els.nudgeGroup.querySelectorAll('button').forEach((b) => { b.disabled = !state.selected; });
   els.zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
   els.zoomOut.disabled = state.zoom <= ZOOMS[0];
   els.zoomIn.disabled = state.zoom >= ZOOMS[ZOOMS.length - 1];
@@ -522,6 +523,20 @@ function select(p, id) {
   const sel = getSelected();
   if (sel) syncPropsFrom(sel.o);
   updateButtons();
+}
+
+// Move the selected item by `step` points in the direction it looks on screen.
+function nudge(sx, sy, step = 1) {
+  const sel = getSelected();
+  if (!sel) return;
+  const { p, o } = sel;
+  const z = state.zoom;
+  const [ax, ay] = toPdf(p, 0, 0);
+  const [bx, by] = toPdf(p, sx * step * z, sy * step * z);
+  const before = snapshot();
+  moveObject(o, JSON.parse(JSON.stringify(o)), bx - ax, by - ay);
+  drawOverlay(p);
+  commit(before);
 }
 
 function deleteSelected() {
@@ -623,17 +638,13 @@ function attachPointerHandlers(p) {
       else openTextEditor(p, x, y, null);
       return;
     } else if (tool === 'edittext') {
-      e.preventDefault();
+      // Click to edit; drag to move (works on the PDF's own text as well).
       const lineEl = e.target.closest('.textline');
       const objEl = e.target.closest('.obj-text');
-      if (objEl) {
-        const o = p.objects.find((q) => q.id === objEl.dataset.id);
-        if (o) openTextEditor(p, 0, 0, o);
-      } else if (lineEl) {
-        const l = p.lines.find((q) => q.key === +lineEl.dataset.line);
-        if (l) editLine(p, l);
-      }
-      return;
+      const o = objEl && p.objects.find((q) => q.id === objEl.dataset.id);
+      const l = !o && lineEl && p.lines.find((q) => q.key === +lineEl.dataset.line);
+      if (!o && !l) return;
+      drag = { kind: 'textpick', o, l, before: snapshot(), start: [x, y], moved: false };
     } else if (tool === 'line') {
       const vEl = e.target.closest('.vline');
       const start = toPdf(p, x, y);
@@ -669,6 +680,18 @@ function attachPointerHandlers(p) {
       if (Math.hypot(x - drag.last[0], y - drag.last[1]) < 1.5) return;
       drag.last = [x, y];
       o.points.push(toPdf(p, x, y));
+      drawOverlay(p);
+    } else if (drag.kind === 'textpick') {
+      if (!drag.moved) {
+        if (Math.hypot(x - drag.start[0], y - drag.start[1]) < 4) return;
+        drag.moved = true;
+        if (!drag.o) { drag.o = lineToObject(p, drag.l); p.objects.push(drag.o); }
+        drag.orig = JSON.parse(JSON.stringify(drag.o));
+        select(p, drag.o.id);
+      }
+      const [ax, ay] = toPdf(p, ...drag.start);
+      const [bx, by] = toPdf(p, x, y);
+      moveObject(drag.o, drag.orig, bx - ax, by - ay);
       drawOverlay(p);
     } else if (drag.kind === 'line') {
       if (!drag.added) {
@@ -706,6 +729,16 @@ function attachPointerHandlers(p) {
     const d = drag;
     drag = null;
     if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+    if (d.kind === 'textpick') {
+      if (!d.moved) {
+        if (d.o) openTextEditor(p, 0, 0, d.o);
+        else editLine(p, d.l);
+        return;
+      }
+      commit(d.before);
+      select(p, d.o.id);
+      return;
+    }
     if (d.kind === 'line' && !d.added) {
       // A click (no drag) on a line in the document copies its style.
       if (d.vline) pickLineStyle(d.vline);
@@ -890,7 +923,16 @@ function closeTextEditor(cancel) {
   if (draft.lineKey != null) {
     const oldWidth = target ? textWidth(target) : lineWidth(p, draft.lineKey);
     const delta = textWidth(draft) - oldWidth;
-    if (Math.abs(delta) > 0.3) shiftFollowers(p, draft.lineKey, delta);
+    if (Math.abs(delta) > 0.3) {
+      if (draft.anchor === 'right') {
+        // Numbers in columns are right-aligned: keep the right edge where it was.
+        const a = (draft.rot * Math.PI) / 180;
+        draft.x -= delta * Math.cos(a);
+        draft.y -= delta * Math.sin(a);
+      } else {
+        shiftFollowers(p, draft.lineKey, delta);
+      }
+    }
   }
   if (target) Object.assign(target, draft);
   else p.objects.push(draft);
@@ -1212,11 +1254,15 @@ function lineToObject(p, l) {
   return {
     id: uid(), type: 'text', text: l.str, original: l.str, lineKey: l.key,
     color: colors.text, font, size, rot: l.rot, x: l.x, y: l.y,
+    anchor: isNumber(l.str) ? 'right' : 'left',
     cover: { ...rect, color: colors.bg },
     lines: (p.vlines || []).map((v) => clipLine(v, rect)).filter(Boolean),
     detectedName: name, detectedSize: size, detectedFont: font, detectedColor: colors.text,
   };
 }
+
+// Amounts like "2,000.00", "1286,015.16" or "(500)" — usually right-aligned in tables.
+const isNumber = (str) => /^\s*[-(₹$€£]?\s*\d[\d,]*(\.\d+)?\s*[)%]?\s*$/.test(str);
 
 function editLine(p, l) {
   openTextEditor(p, 0, 0, null, lineToObject(p, l));
@@ -1557,6 +1603,12 @@ els.previewDownload.addEventListener('click', download);
 els.undo.addEventListener('click', undo);
 els.redo.addEventListener('click', redo);
 els.del.addEventListener('click', deleteSelected);
+els.nudgeGroup.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-nudge]');
+  if (!b) return;
+  const [dx, dy] = b.dataset.nudge.split(',').map(Number);
+  nudge(dx, dy, e.shiftKey ? 10 : 1);
+});
 els.zoomIn.addEventListener('click', () => setZoom(ZOOMS.find((z) => z > state.zoom) ?? state.zoom));
 els.zoomOut.addEventListener('click', () => setZoom([...ZOOMS].reverse().find((z) => z < state.zoom) ?? state.zoom));
 els.download.addEventListener('click', download);
@@ -1574,6 +1626,8 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); download(); return; }
   if (typing || mod || e.altKey) return;
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (arrows[e.key] && state.selected) { e.preventDefault(); nudge(...arrows[e.key], e.shiftKey ? 10 : 1); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selected) { e.preventDefault(); deleteSelected(); } return; }
   if (e.key === 'Escape') { setTool('select'); select(null, null); return; }
   const keyTool = { l: 'line', e: 'edittext', v: 'select', t: 'text', d: 'draw', h: 'highlight', w: 'whiteout', r: 'box' }[e.key.toLowerCase()];
