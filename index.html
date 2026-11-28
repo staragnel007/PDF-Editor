@@ -20,8 +20,11 @@
         <button class="tool active" data-tool="select" title="Select, move &amp; resize (V)">
           <svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span>Select</span>
         </button>
-        <button class="tool" data-tool="text" title="Add text (T)">
-          <svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></svg><span>Text</span>
+        <button class="tool" data-tool="edittext" title="Edit existing text in the PDF (E)">
+          <svg viewBox="0 0 24 24"><path d="M4 6h9M8.5 6v12M14 19l1-4 6-6 3 3-6 6z"/></svg><span>Edit text</span>
+        </button>
+        <button class="tool" data-tool="text" title="Add new text (T)">
+          <svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></svg><span>Add text</span>
         </button>
         <button class="tool" data-tool="draw" title="Freehand draw / sign (D)">
           <svg viewBox="0 0 24 24"><path d="M3 17c3-4 5-6 7-6s1 4 3 4 3-5 5-5 2 2 3 3"/></svg><span>Draw</span>
@@ -44,14 +47,28 @@
         <label title="Colour"><input type="color" id="color" value="#d32f2f" /></label>
         <label title="Font">
           <select id="font">
-            <option value="Helvetica">Sans</option>
-            <option value="HelveticaBold">Sans Bold</option>
-            <option value="TimesRoman">Serif</option>
-            <option value="TimesRomanBold">Serif Bold</option>
-            <option value="Courier">Mono</option>
+            <optgroup label="Sans (Helvetica / Arial)">
+              <option value="Helvetica">Sans</option>
+              <option value="HelveticaBold">Sans Bold</option>
+              <option value="HelveticaOblique">Sans Italic</option>
+              <option value="HelveticaBoldOblique">Sans Bold Italic</option>
+            </optgroup>
+            <optgroup label="Serif (Times)">
+              <option value="TimesRoman">Serif</option>
+              <option value="TimesRomanBold">Serif Bold</option>
+              <option value="TimesRomanItalic">Serif Italic</option>
+              <option value="TimesRomanBoldItalic">Serif Bold Italic</option>
+            </optgroup>
+            <optgroup label="Mono (Courier)">
+              <option value="Courier">Mono</option>
+              <option value="CourierBold">Mono Bold</option>
+              <option value="CourierOblique">Mono Italic</option>
+              <option value="CourierBoldOblique">Mono Bold Italic</option>
+            </optgroup>
           </select>
         </label>
-        <label title="Font size (pt)"><input type="number" id="fontSize" value="16" min="4" max="200" /><small>pt</small></label>
+        <label title="Font size (pt)"><input type="number" id="fontSize" value="16" min="4" max="200" step="any" /><small>pt</small></label>
+        <span class="font-info" id="fontInfo" hidden></span>
         <label title="Line width"><input type="range" id="strokeWidth" min="1" max="20" value="3" /></label>
       </div>
 
@@ -83,6 +100,7 @@
         <p class="fine">Your file is edited in your browser and never leaves your device.</p>
       </div>
       <ul class="features">
+        <li><b>Edit existing text</b>: font, size and colour are detected automatically</li>
         <li><b>Add text</b> anywhere, in any colour and size</li>
         <li><b>Draw or sign</b> with mouse, pen or finger</li>
         <li><b>Highlight</b>, box or <b>white-out</b> content</li>

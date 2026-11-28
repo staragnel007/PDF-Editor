@@ -5,6 +5,7 @@ A web app for editing PDFs in the browser. Upload a PDF, edit it, and download t
 ## Features
 
 - **Upload**: click to browse, or drag and drop a PDF anywhere on the page
+- **Edit existing text**: click any text already in the PDF and change the letters. The app detects the original font (e.g. `Arial-BoldMT`), size and colour, uses the closest matching font, and keeps the background colour. If the edited text gets longer or shorter, the rest of the line moves with it.
 - **Add text**: click anywhere to type, with a choice of font, size and colour. Double-click text to edit it later.
 - **Draw / sign**: draw freehand with a mouse, pen or finger
 - **Highlight**: drag to highlight an area
@@ -20,7 +21,8 @@ A web app for editing PDFs in the browser. Upload a PDF, edit it, and download t
 
 | Key | Action |
 | --- | --- |
-| `V` `T` `D` `H` `W` `R` | Select, Text, Draw, Highlight, White-out, Box |
+| `E` | Edit existing text |
+| `V` `T` `D` `H` `W` `R` | Select, Add text, Draw, Highlight, White-out, Box |
 | `I` | Insert image |
 | `Delete` / `Backspace` | Delete the selected item |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
@@ -56,5 +58,6 @@ Edits are stored in PDF coordinates. They stay in the right place when you zoom 
 ## Limitations
 
 - New text uses the built-in PDF fonts (Helvetica, Times, Courier). These only support Latin characters, so characters such as ₹ or Hindi script are replaced with `?` in the downloaded file.
-- Existing text in the PDF can't be retyped directly. Use **White-out** to cover it, then add new text on top.
+- Edited text is redrawn with the closest built-in font (Helvetica/Arial, Times or Courier, in regular, bold or italic). It won't be the exact original font unless the PDF already uses one of these. The original text is covered over rather than removed from the file.
+- Text has to be in the PDF as real text. Scanned pages are images, so their text can't be detected.
 - Password-protected PDFs aren't supported.
