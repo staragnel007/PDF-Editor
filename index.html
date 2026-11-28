@@ -7,14 +7,14 @@
   <title>PDF Editor</title>
   <meta name="description" content="Upload a PDF, edit it in your browser, and download the result. Nothing is uploaded to a server." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fed' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=202611281420" />
+  <link rel="stylesheet" href="css/style.css?v=202611281508" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>
       <span>PDF Editor</span>
-      <span class="version" title="App version">v261128.1420</span>
+      <span class="version" title="App version">v261128.1508</span>
     </div>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -82,7 +82,6 @@
           </select>
         </label>
         <label title="Font size (pt)"><input type="number" id="fontSize" value="16" min="4" max="200" step="any" /><small>pt</small></label>
-        <span class="font-info" id="fontInfo" hidden></span>
         <label title="Line style">
           <select id="lineStyle">
             <option value="solid">━━ Solid</option>
@@ -141,6 +140,15 @@
       </ul>
     </section>
 
+    <div class="edit-hint" id="editHint" hidden>
+      <div class="hint-items">
+        <span class="hint"><i>✏️</i><b>Click</b> any text to edit it</span>
+        <span class="hint"><i>✋</i><b>Press &amp; hold</b>, then drag to move it</span>
+        <span class="hint"><i>⌨️</i>Use <kbd>←</kbd><kbd>→</kbd> to nudge the selected text</span>
+      </div>
+      <button class="hint-close" id="editHintClose">Got it</button>
+    </div>
+
     <section class="viewer" id="viewer" hidden></section>
 
     <section class="preview" id="preview" hidden>
@@ -163,9 +171,56 @@
   <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />
   <input type="file" id="imageInput" accept="image/*" hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Hover label over editable text -->
+  <div class="hover-tip" id="hoverTip" hidden>
+    <span id="tipFont"></span>
+    <span class="tip-sep"></span>
+    <span class="tip-hint"><svg viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>Click to edit · Hold &amp; drag to move</span>
+  </div>
+
+  <!-- Popup text editor -->
+  <div class="pop" id="pop" role="dialog" aria-labelledby="popTitle" hidden>
+    <div class="pop-head">
+      <span class="dot"></span>
+      <h3 id="popTitle">Edit PDF Text</h3>
+      <button class="pop-x" id="popClose" title="Cancel (Esc)" aria-label="Cancel">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="font-card" id="popFontCard">
+      <div class="fc-row">
+        <span id="popDetected"></span>
+        <span class="badge" id="popBadge"></span>
+      </div>
+      <div class="fc-sub" id="popMapped"></div>
+    </div>
+    <textarea id="popText" class="text-editor" rows="1" spellcheck="false"></textarea>
+    <div class="pop-style">
+      <select id="popFamily" title="Font">
+        <option value="Helvetica">Helvetica / Arial</option>
+        <option value="TimesRoman">Times Roman</option>
+        <option value="Courier">Courier</option>
+      </select>
+      <button class="style-btn" id="popBold" title="Bold"><b>B</b></button>
+      <button class="style-btn" id="popItalic" title="Italic"><i>I</i></button>
+      <label class="size" title="Font size"><input type="number" id="popSize" min="4" max="200" step="0.5" /><span>pt</span></label>
+      <label class="swatch" title="Colour"><input type="color" id="popColor" /></label>
+    </div>
+    <div class="pop-tip">
+      <svg viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+      Tip: hold &amp; drag text on the page to move it.
+    </div>
+    <div class="pop-foot">
+      <button class="link-btn" id="popRemove" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button class="secondary" id="popCancel">Cancel</button>
+      <button class="primary" id="popApply">Apply</button>
+    </div>
+  </div>
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202611281420"></script>
+  <script type="module" src="js/app.js?v=202611281508"></script>
 </body>
 </html>

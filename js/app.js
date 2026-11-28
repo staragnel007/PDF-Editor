@@ -43,7 +43,12 @@ const els = {
   landing: $('landing'), dropzone: $('dropzone'), viewer: $('viewer'),
   toolbar: $('toolbar'), actions: $('actions'),
   fileInput: $('fileInput'), imageInput: $('imageInput'),
-  fontInfo: $('fontInfo'), nudgeGroup: $('nudgeGroup'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
+  nudgeGroup: $('nudgeGroup'),
+  pop: $('pop'), popTitle: $('popTitle'), popFontCard: $('popFontCard'), popDetected: $('popDetected'),
+  popBadge: $('popBadge'), popMapped: $('popMapped'), popText: $('popText'), popFamily: $('popFamily'),
+  popBold: $('popBold'), popItalic: $('popItalic'), popSize: $('popSize'), popColor: $('popColor'),
+  popRemove: $('popRemove'), popCancel: $('popCancel'), popApply: $('popApply'), popClose: $('popClose'),
+  tip: $('hoverTip'), tipFont: $('tipFont'), editHint: $('editHint'), editHintClose: $('editHintClose'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
   preview: $('preview'), previewPages: $('previewPages'), previewInfo: $('previewInfo'),
   tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
   undo: $('undoBtn'), redo: $('redoBtn'), del: $('deleteBtn'),
@@ -66,6 +71,7 @@ const state = {
   undo: [],
   redo: [],
   nextId: 1,
+  dragId: null,       // item currently being dragged (drawn lifted)
   version: 0,         // bumps on every change, so Preview knows when to rebuild
   lineStyle: 'solid', // solid | dashed | dotted | doc
   docLineStyle: null, // style copied from a line in the document
@@ -302,8 +308,11 @@ async function renderCanvas(p) {
 function drawOverlay(p) {
   const svg = p.svg;
   svg.textContent = '';
+  const editing = textEditor && textEditor.p === p ? textEditor : null;
   for (const o of p.objects) {
-    const g = svgEl('g', { class: 'obj obj-' + o.type, 'data-id': o.id }, svg);
+    if (editing && o === editing.target) continue; // shown as the live draft instead
+    const cls = 'obj obj-' + o.type + (o.id === state.dragId ? ' dragging' : '');
+    const g = svgEl('g', { class: cls, 'data-id': o.id }, svg);
     drawObject(p, o, g);
   }
   if (state.tool === 'line') {
@@ -321,6 +330,15 @@ function drawOverlay(p) {
       const r = screenRect(p, lineRect(l));
       svgEl('rect', { class: 'textline', 'data-line': l.key, x: r.x, y: r.y, width: r.w, height: r.h, rx: 2 }, svg);
     }
+  }
+  if (editing) {
+    // Live preview of the text being edited, with a dashed outline.
+    const d = displayDraft(p, editing.draft);
+    const shown = d.text ? d : { ...d, text: 'Type your text…', color: '#98a2b3' };
+    const g = svgEl('g', { class: 'obj obj-text editing' }, svg);
+    drawObject(p, shown, g);
+    const b = objectScreenBox(p, shown);
+    svgEl('rect', { class: 'edit-outline', x: b.x - 3, y: b.y - 3, width: b.w + 6, height: b.h + 6, rx: 3 }, svg);
   }
   const sel = state.selected;
   if (sel && sel.page === p) {
@@ -584,12 +602,14 @@ function setTool(tool) {
   els.imageBtn.classList.toggle('active', tool === 'image');
   els.viewer.className = 'viewer tool-' + tool;
   if (tool !== 'select') select(null, null);
+  updateEditHint();
   if (tool === 'edittext' || tool === 'line') {
     for (const p of state.pages) if (p.renderedKey) loadLines(p);
   }
-  if (tool === 'edittext') toast('Click any text in the PDF to edit it.');
+  if (tool === 'edittext' && els.editHint.hidden) toast('Click text to edit · press & hold to drag it');
   if (tool === 'line') toast('Drag to draw a line. Click a line in the document to copy its style.');
   for (const p of state.pages) if (p.viewport) drawOverlay(p);
+  hideHoverTip();
 }
 
 function attachPointerHandlers(p) {
@@ -599,8 +619,8 @@ function attachPointerHandlers(p) {
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     if (textEditor) {
-      const keepGoing = (state.tool === 'edittext' && e.target.closest('.textline, .obj-text')) ||
-        (state.tool === 'text' && e.target.closest('.obj-text'));
+      const keepGoing = (state.tool === 'edittext' && e.target.closest('.textline, .obj-text:not(.editing)')) ||
+        (state.tool === 'text' && e.target.closest('.obj-text:not(.editing)'));
       closeTextEditor(false);
       if (!keepGoing && (state.tool === 'text' || state.tool === 'edittext')) return;
     }
@@ -644,7 +664,18 @@ function attachPointerHandlers(p) {
       const o = objEl && p.objects.find((q) => q.id === objEl.dataset.id);
       const l = !o && lineEl && p.lines.find((q) => q.key === +lineEl.dataset.line);
       if (!o && !l) return;
-      drag = { kind: 'textpick', o, l, before: snapshot(), start: [x, y], moved: false };
+      drag = { kind: 'textpick', o, l, before: snapshot(), start: [x, y], moved: false, armed: false,
+        touch: e.pointerType === 'touch' };
+      hideHoverTip();
+      // Press and hold "lifts" the text so it's clear it can be moved.
+      const d0 = drag;
+      d0.timer = setTimeout(() => {
+        if (drag !== d0 || d0.moved) return;
+        d0.armed = true;
+        liftText(p, d0);
+        navigator.vibrate?.(15);
+        toast('Now drag to move it. Let go to drop.');
+      }, 380);
     } else if (tool === 'line') {
       const vEl = e.target.closest('.vline');
       const start = toPdf(p, x, y);
@@ -683,11 +714,13 @@ function attachPointerHandlers(p) {
       drawOverlay(p);
     } else if (drag.kind === 'textpick') {
       if (!drag.moved) {
-        if (Math.hypot(x - drag.start[0], y - drag.start[1]) < 4) return;
+        const dist = Math.hypot(x - drag.start[0], y - drag.start[1]);
+        // On touch screens, text moves only after a long press, so a casual swipe doesn't move it.
+        if (drag.touch && !drag.armed) { if (dist > 10) { clearTimeout(drag.timer); drag.cancelled = true; } return; }
+        if (dist < 4) return;
         drag.moved = true;
-        if (!drag.o) { drag.o = lineToObject(p, drag.l); p.objects.push(drag.o); }
-        drag.orig = JSON.parse(JSON.stringify(drag.o));
-        select(p, drag.o.id);
+        clearTimeout(drag.timer);
+        liftText(p, drag);
       }
       const [ax, ay] = toPdf(p, ...drag.start);
       const [bx, by] = toPdf(p, x, y);
@@ -730,7 +763,18 @@ function attachPointerHandlers(p) {
     drag = null;
     if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
     if (d.kind === 'textpick') {
+      clearTimeout(d.timer);
+      state.dragId = null;
+      hoverDrag = false;
+      els.viewer.classList.remove('is-dragging');
+      if (d.cancelled) return;
       if (!d.moved) {
+        if (d.armed) {
+          // Held but not moved: keep it selected so arrow keys / Move buttons can nudge it.
+          if (d.added) p.objects = p.objects.filter((q) => q !== d.o);
+          if (!d.added && d.o) select(p, d.o.id); else drawOverlay(p);
+          return;
+        }
         if (d.o) openTextEditor(p, 0, 0, d.o);
         else editLine(p, d.l);
         return;
@@ -762,6 +806,13 @@ function attachPointerHandlers(p) {
 
   // Stop the browser moving focus away from the text box we just opened.
   svg.addEventListener('mousedown', (e) => e.preventDefault());
+
+  svg.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest('.textline, .obj-text:not(.editing)');
+    if (el) showHoverTip(el, p); else hideHoverTip();
+  });
+  svg.addEventListener('pointerleave', hideHoverTip);
 }
 
 let lastTap = { id: null, t: 0 };
@@ -802,6 +853,17 @@ function pickLineStyle(l) {
   toast('Line style copied: ' + describeLine(l) + '. Now drag to draw.');
 }
 
+// Turn the pressed text into a movable item and show it "lifted" with a shadow.
+function liftText(p, d) {
+  if (!d.o) { d.o = lineToObject(p, d.l); p.objects.push(d.o); d.added = true; }
+  if (!d.orig) d.orig = JSON.parse(JSON.stringify(d.o));
+  state.dragId = d.o.id;
+  hoverDrag = true;
+  els.viewer.classList.add('is-dragging');
+  state.selected = null;
+  drawOverlay(p);
+}
+
 function moveObject(o, orig, dx, dy) {
   if (o.type === 'rect' || o.type === 'image' || o.type === 'line') {
     o.x1 = orig.x1 + dx; o.x2 = orig.x2 + dx; o.y1 = orig.y1 + dy; o.y2 = orig.y2 + dy;
@@ -827,80 +889,126 @@ function resizeObject(p, o, orig, x, y) {
   Object.assign(o, { x1, y1, x2, y2 });
 }
 
-// ---------- Text editing ----------
+// ---------- Text editing (popup editor) ----------
 // `target` is an existing text object being edited (or null for new text).
-// `draft` holds the values being edited; it is copied onto the page only when committed,
-// so a cancelled edit or an undo never sees half-finished changes.
+// `draft` holds the values being edited and is drawn live on the page; it is copied onto
+// the page only when applied, so Cancel or Undo never sees half-finished changes.
+const FONT_LABEL = { Helvetica: 'Helvetica / Arial', TimesRoman: 'Times Roman', Courier: 'Courier' };
+const STANDARD_14 = /^(times-(roman|bold|italic|bolditalic)|helvetica(-(bold|oblique|boldoblique))?|courier(-(bold|oblique|boldoblique))?)$/i;
+
+const splitFont = (key) => {
+  const base = key.startsWith('Times') ? 'TimesRoman' : key.startsWith('Courier') ? 'Courier' : 'Helvetica';
+  return { base, bold: /Bold/.test(key), italic: /Italic|Oblique/.test(key) };
+};
+const joinFont = (base, bold, italic) => base + (base === 'TimesRoman'
+  ? (bold && italic ? 'BoldItalic' : bold ? 'Bold' : italic ? 'Italic' : '')
+  : (bold && italic ? 'BoldOblique' : bold ? 'Bold' : italic ? 'Oblique' : ''));
+
 function openTextEditor(p, x, y, target, preset = null) {
   closeTextEditor(false);
-  const ta = document.createElement('textarea');
-  ta.className = 'text-editor';
-  ta.spellcheck = false;
-  const draft = target ? JSON.parse(JSON.stringify(target)) : preset || {
-    id: uid(), type: 'text', text: '', color: els.color.value, font: els.font.value,
-    size: clamp(+els.fontSize.value || 16, 4, 200), rot: viewRotation(p), x: 0, y: 0,
-  };
-  const z = state.zoom;
-  let left = x, top = y;
-  if (target || preset) {
-    const [sx, sy] = toScreen(p, draft.x, draft.y);
-    const angle = mod360(viewRotation(p) - draft.rot);
-    if (angle === 0) { left = sx; top = sy - draft.size * z * ASCENT; }
-    else { const bx = objectScreenBox(p, draft); left = bx.x; top = bx.y; }
-    ta.value = draft.text;
+  hideHoverTip();
+  els.toast.classList.remove('show');
+  let draft;
+  if (target) draft = JSON.parse(JSON.stringify(target));
+  else if (preset) draft = preset;
+  else {
+    const size = clamp(+els.fontSize.value || 16, 4, 200);
+    const [px, py] = toPdf(p, x, y + size * state.zoom * ASCENT);
+    draft = { id: uid(), type: 'text', text: '', color: els.color.value, font: els.font.value,
+      size, rot: viewRotation(p), x: px, y: py };
   }
-  ta.style.left = left + 'px';
-  ta.style.top = top + 'px';
-  if (draft.cover) ta.style.background = draft.cover.color;
-
-  const autosize = () => {
-    ta.style.width = '0px'; ta.style.height = '0px';
-    ta.style.width = Math.max(ta.scrollWidth + 8, 60) + 'px';
-    ta.style.height = ta.scrollHeight + 'px';
-  };
-  ta.addEventListener('input', autosize);
-  ta.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Escape') closeTextEditor(true);
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) closeTextEditor(false);
-  });
-  // Close when focus leaves, unless it moved to the toolbar (e.g. to change the font).
-  ta.addEventListener('blur', (e) => {
-    if (e.relatedTarget && els.toolbar.contains(e.relatedTarget)) return;
-    setTimeout(() => { if (textEditor?.ta === ta && document.activeElement !== ta && !els.toolbar.contains(document.activeElement)) closeTextEditor(false); }, 0);
-  });
-  p.box.appendChild(ta);
-
-  // Hide the object being edited so it doesn't show twice.
-  if (target) p.svg.querySelector(`[data-id="${target.id}"]`)?.setAttribute('visibility', 'hidden');
-
-  textEditor = { ta, p, draft, target, placed: !!(target || preset), left, top, autosize };
-  styleEditor();
+  const mode = target ? (target.cover ? 'line' : 'object') : preset ? 'line' : 'new';
+  textEditor = { p, draft, target, mode, startText: draft.text };
+  if (target) state.selected = null;
+  fillPopover();
   syncPropsFrom(draft);
-  showFontInfo(draft);
+  drawOverlay(p);
+  els.pop.hidden = false;
+  positionPopover();
+  const ta = els.popText;
   ta.focus();
-  if (preset) ta.setSelectionRange(ta.value.length, ta.value.length);
+  ta.select();
 }
 
-function styleEditor() {
+// Fill the popup's fields from the draft.
+function fillPopover() {
+  const { draft, mode } = textEditor;
+  els.popTitle.textContent = mode === 'new' ? 'Add Text' : mode === 'line' ? 'Edit PDF Text' : 'Edit Text';
+  els.popText.value = draft.text;
+  els.popText.placeholder = mode === 'new' ? 'Type your text…' : '';
+  const f = splitFont(draft.font);
+  els.popFamily.value = f.base;
+  els.popBold.classList.toggle('on', f.bold);
+  els.popItalic.classList.toggle('on', f.italic);
+  els.popSize.value = +draft.size.toFixed(1);
+  els.popColor.value = draft.color;
+  els.popRemove.hidden = !textEditor.target;
+  els.popRemove.textContent = textEditor.target?.cover ? 'Revert to original' : 'Delete';
+
+  if (draft.detectedName) {
+    const exact = STANDARD_14.test(draft.detectedName.replace(/[\s,]/g, '-').replace(/MT$|PS$/, ''));
+    els.popDetected.textContent = `Detected: ${draft.detectedName} (${+draft.detectedSize.toFixed(1)}pt)`;
+    els.popBadge.textContent = exact ? 'Exact standard font' : 'Closest match';
+    els.popBadge.className = 'badge ' + (exact ? 'exact' : 'close');
+    els.popBadge.title = exact
+      ? 'This PDF uses one of the built-in PDF fonts, so your edit will match exactly.'
+      : 'The original font isn’t available for new letters, so the closest built-in font is used.';
+    els.popFontCard.hidden = false;
+  } else {
+    els.popFontCard.hidden = true;
+  }
+  updateMapping();
+}
+
+function updateMapping() {
+  const { draft } = textEditor;
+  const f = splitFont(draft.font);
+  els.popMapped.textContent = `Mapped to: ${FONT_LABEL[f.base]} • Weight: ${f.bold ? 'Bold' : 'Regular'} • Style: ${f.italic ? 'Italic' : 'Normal'}`;
+}
+
+// Place the popup below the text (or above it when there's no room), with a little pointer.
+function positionPopover() {
   if (!textEditor) return;
-  const { ta, draft } = textEditor;
-  const f = FONT_CSS[draft.font];
-  Object.assign(ta.style, {
-    color: draft.color, fontFamily: f.family, fontWeight: f.weight, fontStyle: f.style,
-    fontSize: draft.size * state.zoom + 'px',
-  });
-  textEditor.autosize();
+  const { p, draft } = textEditor;
+  const shown = displayDraft(p, draft);
+  const b = objectScreenBox(p, shown);
+  const r = p.svg.getBoundingClientRect();
+  const anchor = { left: r.left + b.x, top: r.top + b.y, bottom: r.top + b.y + b.h, width: b.w };
+  const pop = els.pop;
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const gap = 12;
+  const below = anchor.bottom + gap + ph < window.innerHeight - 8 || anchor.top - gap - ph < 70;
+  const top = below ? anchor.bottom + gap : anchor.top - gap - ph;
+  const left = clamp(anchor.left - 16, 8, window.innerWidth - pw - 8);
+  pop.style.top = top + 'px';
+  pop.style.left = left + 'px';
+  pop.classList.toggle('above', !below);
+  pop.style.setProperty('--caret-x', clamp(anchor.left + Math.min(anchor.width, 60) / 2 - left, 18, pw - 18) + 'px');
+}
+
+// What the draft looks like on the page right now: right-aligned numbers keep their right edge.
+function displayDraft(p, draft) {
+  const { target } = textEditor || {};
+  if (draft.anchor !== 'right' || draft.lineKey == null) return draft;
+  const oldWidth = target ? textWidth(target) : lineWidth(p, draft.lineKey);
+  const delta = textWidth(draft) - oldWidth;
+  const a = (draft.rot * Math.PI) / 180;
+  return { ...draft, x: draft.x - delta * Math.cos(a), y: draft.y - delta * Math.sin(a) };
+}
+
+function onDraftChange() {
+  if (!textEditor) return;
+  drawOverlay(textEditor.p);
+  positionPopover();
 }
 
 function closeTextEditor(cancel) {
   if (!textEditor) return;
-  const { ta, p, draft, target, placed, left, top } = textEditor;
+  const { p, draft, target } = textEditor;
   textEditor = null;
-  ta.remove();
-  showFontInfo(null);
-  const text = ta.value.replace(/\s+$/, '');
-  if (cancel) { drawOverlay(p); return; }
+  els.pop.hidden = true;
+  const text = draft.text.replace(/\s+$/, '');
+  if (cancel) { if (target) state.selected = { page: p, id: target.id }; drawOverlay(p); updateButtons(); return; }
 
   const before = snapshot();
   if (!text && !draft.cover) {
@@ -912,32 +1020,35 @@ function closeTextEditor(cancel) {
     ? JSON.stringify({ ...draft, text }) === JSON.stringify(target)
     : draft.cover && text === draft.original && draft.font === draft.detectedFont &&
       draft.size === draft.detectedSize && draft.color === draft.detectedColor;
-  if (unchanged) { drawOverlay(p); return; }
+  if (unchanged) { if (target) state.selected = { page: p, id: target.id }; drawOverlay(p); updateButtons(); return; }
 
   draft.text = text;
-  if (!placed) {
-    // Baseline of the first line sits ASCENT below the top of the editor.
-    [draft.x, draft.y] = toPdf(p, left, top + draft.size * state.zoom * ASCENT);
-  }
-  // If the text got wider or narrower, slide the rest of the line along with it.
+  // If the text got wider or narrower, keep numbers right-aligned, or slide the rest of the line along.
   if (draft.lineKey != null) {
     const oldWidth = target ? textWidth(target) : lineWidth(p, draft.lineKey);
     const delta = textWidth(draft) - oldWidth;
     if (Math.abs(delta) > 0.3) {
-      if (draft.anchor === 'right') {
-        // Numbers in columns are right-aligned: keep the right edge where it was.
-        const a = (draft.rot * Math.PI) / 180;
-        draft.x -= delta * Math.cos(a);
-        draft.y -= delta * Math.sin(a);
-      } else {
-        shiftFollowers(p, draft.lineKey, delta);
-      }
+      if (draft.anchor === 'right') Object.assign(draft, displayDraft(p, draft));
+      else shiftFollowers(p, draft.lineKey, delta);
     }
   }
   if (target) Object.assign(target, draft);
   else p.objects.push(draft);
   commit(before);
   select(p, draft.id);
+}
+
+function removeEditedText() {
+  if (!textEditor?.target) return;
+  const { p, target } = textEditor;
+  textEditor = null;
+  els.pop.hidden = true;
+  const before = snapshot();
+  p.objects = p.objects.filter((q) => q !== target);
+  state.selected = null;
+  drawOverlay(p);
+  commit(before);
+  toast(target.cover ? 'Restored the original text.' : 'Text deleted.');
 }
 
 // Width of a text object's longest line, in PDF points, using the same font metrics
@@ -981,22 +1092,41 @@ function shiftFollowers(p, key, delta) {
   }
 }
 
-// Toolbar changes while typing apply to the text being typed.
+// Toolbar changes while the popup is open apply to the text being edited.
 function applyPropToEditor(prop) {
   const d = textEditor.draft;
   if (prop === 'color') d.color = els.color.value;
   if (prop === 'font') d.font = els.font.value;
   if (prop === 'fontSize') d.size = clamp(+els.fontSize.value || 16, 4, 200);
-  styleEditor();
-  textEditor.ta.focus();
+  fillPopover();
+  onDraftChange();
 }
 
-function showFontInfo(d) {
-  if (!d || !d.detectedName) { els.fontInfo.hidden = true; return; }
-  els.fontInfo.hidden = false;
-  els.fontInfo.textContent = `Detected: ${d.detectedName} · ${+d.detectedSize.toFixed(1)}pt`;
-  els.fontInfo.title = 'Font and size found in the PDF. The closest built-in font is used for the new text.';
+// ---------- Hover hints ----------
+// A small label over text in Edit text mode, so people know they can click or drag it.
+function showHoverTip(el, p) {
+  if (textEditor || state.tool !== 'edittext' || hoverDrag) return;
+  let name = '', size = 0;
+  if (el.classList.contains('textline')) {
+    const l = p.lines?.find((q) => q.key === +el.dataset.line);
+    if (!l) return;
+    name = detectFont(p, l).name; size = l.size;
+  } else {
+    const o = p.objects.find((q) => q.id === el.dataset.id);
+    if (!o) return;
+    name = o.detectedName || FONT_LABEL[splitFont(o.font).base]; size = o.size;
+  }
+  els.tipFont.textContent = `${name} • ${+size.toFixed(1)}pt`;
+  const r = el.getBoundingClientRect();
+  const tip = els.tip;
+  tip.hidden = false;
+  const left = clamp(r.left, 8, window.innerWidth - tip.offsetWidth - 8);
+  const top = r.top - tip.offsetHeight - 8;
+  tip.style.left = left + 'px';
+  tip.style.top = (top < 64 ? r.bottom + 8 : top) + 'px';
 }
+function hideHoverTip() { els.tip.hidden = true; }
+let hoverDrag = false;
 
 // ---------- Existing text in the PDF ----------
 // Reads the page's text with pdf.js and groups it into lines that can be clicked and edited.
@@ -1542,6 +1672,7 @@ function setMode(mode) {
   els.preview.hidden = !isPreview;
   els.viewer.hidden = isPreview;
   els.toolbar.hidden = isPreview;
+  if (isPreview) { els.editHint.hidden = true; document.documentElement.style.setProperty('--toast-bottom', '24px'); closeTextEditor(false); } else updateEditHint();
   els.tabEdit.classList.toggle('active', !isPreview);
   els.tabPreview.classList.toggle('active', isPreview);
   els.tabEdit.setAttribute('aria-selected', String(!isPreview));
@@ -1603,6 +1734,54 @@ els.previewDownload.addEventListener('click', download);
 els.undo.addEventListener('click', undo);
 els.redo.addEventListener('click', redo);
 els.del.addEventListener('click', deleteSelected);
+
+// Popup editor controls
+els.popText.addEventListener('input', () => { textEditor.draft.text = els.popText.value; onDraftChange(); });
+els.popText.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); closeTextEditor(true); }
+  else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); closeTextEditor(false); } // Shift+Enter = new line
+});
+const setStyle = () => {
+  const d = textEditor.draft;
+  d.font = joinFont(els.popFamily.value, els.popBold.classList.contains('on'), els.popItalic.classList.contains('on'));
+  updateMapping();
+  onDraftChange();
+};
+els.popFamily.addEventListener('change', setStyle);
+els.popBold.addEventListener('click', () => { els.popBold.classList.toggle('on'); setStyle(); });
+els.popItalic.addEventListener('click', () => { els.popItalic.classList.toggle('on'); setStyle(); });
+els.popSize.addEventListener('input', () => { if (+els.popSize.value >= 4) { textEditor.draft.size = clamp(+els.popSize.value, 4, 200); onDraftChange(); } });
+els.popColor.addEventListener('input', () => { textEditor.draft.color = els.popColor.value; onDraftChange(); });
+els.popApply.addEventListener('click', () => closeTextEditor(false));
+els.popCancel.addEventListener('click', () => closeTextEditor(true));
+els.popClose.addEventListener('click', () => closeTextEditor(true));
+els.popRemove.addEventListener('click', removeEditedText);
+els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeTextEditor(true); } });
+els.viewer.parentElement.addEventListener('scroll', () => { positionPopover(); hideHoverTip(); }, { passive: true });
+window.addEventListener('resize', positionPopover);
+
+// First-time tips for Edit text
+const HINT_KEY = 'pdfEditor.editHintDismissed';
+function updateEditHint() {
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(HINT_KEY) === '1'; } catch { /* storage unavailable */ }
+  const show = state.tool === 'edittext' && !dismissed && !els.viewer.hidden;
+  els.editHint.hidden = !show;
+  document.documentElement.style.setProperty('--toast-bottom', show ? '96px' : '24px');
+  if (state.tool === 'edittext') {
+    // Briefly pulse the editable text so people notice it.
+    els.viewer.classList.remove('pulse');
+    void els.viewer.offsetWidth;
+    els.viewer.classList.add('pulse');
+    setTimeout(() => els.viewer.classList.remove('pulse'), 1800);
+  }
+}
+els.editHintClose.addEventListener('click', () => {
+  try { localStorage.setItem(HINT_KEY, '1'); } catch { /* ignore */ }
+  els.editHint.hidden = true;
+  document.documentElement.style.setProperty('--toast-bottom', '24px');
+});
 els.nudgeGroup.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-nudge]');
   if (!b) return;
