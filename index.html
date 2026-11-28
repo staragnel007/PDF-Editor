@@ -15,6 +15,15 @@
       <span>PDF Editor</span>
     </div>
 
+    <div class="tabs" id="tabs" role="tablist" hidden>
+      <button class="tab active" id="tabEdit" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit
+      </button>
+      <button class="tab" id="tabPreview" role="tab" aria-selected="false" title="See the final PDF before downloading">
+        <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview
+      </button>
+    </div>
+
     <div class="toolbar" id="toolbar" hidden>
       <div class="group" role="group" aria-label="Tools">
         <button class="tool active" data-tool="select" title="Select, move &amp; resize (V)">
@@ -28,6 +37,9 @@
         </button>
         <button class="tool" data-tool="draw" title="Freehand draw / sign (D)">
           <svg viewBox="0 0 24 24"><path d="M3 17c3-4 5-6 7-6s1 4 3 4 3-5 5-5 2 2 3 3"/></svg><span>Draw</span>
+        </button>
+        <button class="tool" data-tool="line" title="Straight line: solid, dashed or dotted (L)">
+          <svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg><span>Line</span>
         </button>
         <button class="tool" data-tool="highlight" title="Highlight area (H)">
           <svg viewBox="0 0 24 24"><path d="M4 20h16M7 15l7-7 3 3-7 7H7z"/></svg><span>Highlight</span>
@@ -69,7 +81,15 @@
         </label>
         <label title="Font size (pt)"><input type="number" id="fontSize" value="16" min="4" max="200" step="any" /><small>pt</small></label>
         <span class="font-info" id="fontInfo" hidden></span>
-        <label title="Line width"><input type="range" id="strokeWidth" min="1" max="20" value="3" /></label>
+        <label title="Line style">
+          <select id="lineStyle">
+            <option value="solid">━━ Solid</option>
+            <option value="dashed">╍╍ Dashed</option>
+            <option value="dotted">┈┈ Dotted</option>
+            <option value="doc" id="docStyleOpt" hidden>Document style</option>
+          </select>
+        </label>
+        <label title="Line width (pt)"><input type="number" id="strokeWidth" min="0.25" max="50" step="0.25" value="2" /><small>pt</small></label>
       </div>
 
       <div class="group" role="group" aria-label="History and view">
@@ -102,7 +122,9 @@
       <ul class="features">
         <li><b>Edit existing text</b>: font, size and colour are detected automatically</li>
         <li><b>Add text</b> anywhere, in any colour and size</li>
+        <li><b>Draw lines</b>, solid, dashed or dotted, matching the document's own lines</li>
         <li><b>Draw or sign</b> with mouse, pen or finger</li>
+        <li><b>Preview</b> the final PDF before you download it</li>
         <li><b>Highlight</b>, box or <b>white-out</b> content</li>
         <li><b>Insert images</b> such as a signature or logo</li>
         <li><b>Rotate or delete</b> pages</li>
@@ -110,6 +132,22 @@
     </section>
 
     <section class="viewer" id="viewer" hidden></section>
+
+    <section class="preview" id="preview" hidden>
+      <div class="preview-head">
+        <div>
+          <h2>Preview</h2>
+          <p id="previewInfo"></p>
+        </div>
+        <div class="preview-actions">
+          <button class="secondary" id="previewBack">Back to editing</button>
+          <button class="primary" id="previewDownload">
+            <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Looks good, download
+          </button>
+        </div>
+      </div>
+      <div class="preview-pages" id="previewPages"></div>
+    </section>
   </main>
 
   <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />

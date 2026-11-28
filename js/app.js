@@ -43,7 +43,9 @@ const els = {
   landing: $('landing'), dropzone: $('dropzone'), viewer: $('viewer'),
   toolbar: $('toolbar'), actions: $('actions'),
   fileInput: $('fileInput'), imageInput: $('imageInput'),
-  fontInfo: $('fontInfo'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
+  fontInfo: $('fontInfo'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
+  preview: $('preview'), previewPages: $('previewPages'), previewInfo: $('previewInfo'),
+  tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
   undo: $('undoBtn'), redo: $('redoBtn'), del: $('deleteBtn'),
   zoomIn: $('zoomIn'), zoomOut: $('zoomOut'), zoomLabel: $('zoomLabel'),
   open: $('openBtn'), download: $('downloadBtn'), imageBtn: $('imageBtn'),
@@ -64,6 +66,9 @@ const state = {
   undo: [],
   redo: [],
   nextId: 1,
+  version: 0,         // bumps on every change, so Preview knows when to rebuild
+  lineStyle: 'solid', // solid | dashed | dotted | doc
+  docLineStyle: null, // style copied from a line in the document
 };
 
 let observer = null;
@@ -143,7 +148,7 @@ async function openFile(file) {
       throw e;
     }
 
-    if (state.pdf) state.pdf.destroy();
+    state.pdf?.loadingTask?.destroy();
     for (const img of state.images.values()) URL.revokeObjectURL(img.url);
     Object.assign(state, {
       fileName: file.name, bytes, pdf, pages: [], images: new Map(),
@@ -154,7 +159,7 @@ async function openFile(file) {
       const pdfPage = await pdf.getPage(i + 1);
       state.pages.push({
         index: i, pdfPage, baseRotate: pdfPage.rotate, extraRotate: 0,
-        deleted: false, objects: [], viewport: null, lines: null, linesLoading: false,
+        deleted: false, objects: [], viewport: null, lines: null, vlines: [], linesLoading: false,
         wrap: null, box: null, canvas: null, svg: null, renderTask: null, renderedKey: null,
       });
     }
@@ -164,6 +169,9 @@ async function openFile(file) {
     buildViewer();
     els.toolbar.hidden = false;
     els.actions.hidden = false;
+    els.tabs.hidden = false;
+    Object.assign(preview, { bytes: null, version: -1 });
+    setMode('edit');
     setTool('select');
     updateButtons();
     document.title = file.name + ' — PDF Editor';
@@ -281,7 +289,7 @@ async function renderCanvas(p) {
     c.style.width = vp.width + 'px';
     c.style.height = vp.height + 'px';
     c.getContext('2d').drawImage(off, 0, 0);
-    if (state.tool === 'edittext') loadLines(p);
+    if (state.tool === 'edittext' || state.tool === 'line') loadLines(p);
   } catch (err) {
     if (err?.name !== 'RenderingCancelledException') {
       console.error(err);
@@ -298,6 +306,14 @@ function drawOverlay(p) {
     const g = svgEl('g', { class: 'obj obj-' + o.type, 'data-id': o.id }, svg);
     drawObject(p, o, g);
   }
+  if (state.tool === 'line') {
+    p.vlines.forEach((l, i) => {
+      const [ax, ay] = toScreen(p, l.x1, l.y1);
+      const [bx, by] = toScreen(p, l.x2, l.y2);
+      svgEl('line', { class: 'vline', 'data-vline': i, x1: ax, y1: ay, x2: bx, y2: by,
+        'stroke-width': Math.max(l.width * state.zoom + 8, 10) }, svg);
+    });
+  }
   if (state.tool === 'edittext' && p.lines) {
     const edited = new Set(p.objects.filter((o) => o.lineKey != null).map((o) => o.lineKey));
     for (const l of p.lines) {
@@ -313,9 +329,27 @@ function drawOverlay(p) {
   }
 }
 
+function svgLine(p, l, parent, extra = {}) {
+  const z = state.zoom;
+  const [ax, ay] = toScreen(p, l.x1, l.y1);
+  const [bx, by] = toScreen(p, l.x2, l.y2);
+  const attrs = { x1: ax, y1: ay, x2: bx, y2: by, stroke: l.color, 'stroke-width': l.width * z,
+    'stroke-linecap': l.cap || 'butt', ...extra };
+  if (l.dash && l.dash.length) {
+    attrs['stroke-dasharray'] = l.dash.map((d) => Math.max(d * z, 0.001)).join(' ');
+    attrs['stroke-dashoffset'] = (l.phase || 0) * z;
+  }
+  return svgEl('line', attrs, parent);
+}
+
 function drawObject(p, o, g) {
   const z = state.zoom;
-  if (o.type === 'rect') {
+  if (o.type === 'line') {
+    const [ax, ay] = toScreen(p, o.x1, o.y1);
+    const [bx, by] = toScreen(p, o.x2, o.y2);
+    svgEl('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: 'transparent', 'stroke-width': Math.max(o.width * z, 12), 'pointer-events': 'stroke' }, g);
+    svgLine(p, o, g);
+  } else if (o.type === 'rect') {
     const r = screenRect(p, o);
     if (o.kind === 'whiteout') {
       svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: '#fff' }, g);
@@ -337,6 +371,7 @@ function drawObject(p, o, g) {
     if (o.cover) {
       const r = screenRect(p, o.cover);
       svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: o.cover.color, 'pointer-events': 'none' }, g);
+      for (const l of o.lines || []) svgLine(p, l, g, { 'pointer-events': 'none' });
     }
     const [sx, sy] = toScreen(p, o.x, o.y);
     const angle = mod360(viewRotation(p) - o.rot);
@@ -377,6 +412,12 @@ function measureText(o) {
 // Bounding box of an object on screen, used for the selection outline.
 function objectScreenBox(p, o) {
   if (o.type === 'rect' || o.type === 'image') return screenRect(p, o);
+  if (o.type === 'line') {
+    const [ax, ay] = toScreen(p, o.x1, o.y1);
+    const [bx, by] = toScreen(p, o.x2, o.y2);
+    const pad = (o.width * state.zoom) / 2 + 2;
+    return { x: Math.min(ax, bx) - pad, y: Math.min(ay, by) - pad, w: Math.abs(bx - ax) + pad * 2, h: Math.abs(by - ay) + pad * 2 };
+  }
   if (o.type === 'path') {
     const pts = o.points.map(([x, y]) => toScreen(p, x, y));
     const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
@@ -398,6 +439,13 @@ function objectScreenBox(p, o) {
 }
 
 function drawSelection(p, o) {
+  if (o.type === 'line') {
+    for (const [k, x, y] of [['p1', o.x1, o.y1], ['p2', o.x2, o.y2]]) {
+      const [sx, sy] = toScreen(p, x, y);
+      svgEl('circle', { class: 'handle', 'data-handle': k, cx: sx, cy: sy, r: 6 }, p.svg);
+    }
+    return;
+  }
   const b = objectScreenBox(p, o);
   const pad = o.type === 'rect' || o.type === 'image' ? 0 : 3;
   svgEl('rect', { class: 'selection', x: b.x - pad, y: b.y - pad, width: b.w + pad * 2, height: b.h + pad * 2 }, p.svg);
@@ -412,6 +460,7 @@ function snapshot() {
 }
 
 function restore(snap) {
+  state.version++;
   const data = JSON.parse(snap);
   state.pages.forEach((p, i) => {
     const changedRotation = p.extraRotate !== data[i].e;
@@ -427,6 +476,7 @@ function restore(snap) {
 }
 
 function commit(before) {
+  state.version++;
   state.undo.push(before);
   if (state.undo.length > 100) state.undo.shift();
   state.redo = [];
@@ -488,7 +538,7 @@ function deleteSelected() {
 function syncPropsFrom(o) {
   if (o.color) els.color.value = o.color;
   if (o.type === 'text') { els.font.value = o.font; els.fontSize.value = o.size; }
-  if (o.width) els.strokeWidth.value = o.width;
+  if (o.width) els.strokeWidth.value = +o.width.toFixed(2);
 }
 
 // Apply a toolbar change to the selected object.
@@ -502,7 +552,11 @@ function applyPropToSelected(prop) {
   if (prop === 'color' && 'color' in o) { o.color = els.color.value; changed = true; }
   if (prop === 'font' && o.type === 'text') { o.font = els.font.value; changed = true; }
   if (prop === 'fontSize' && o.type === 'text') { o.size = clamp(+els.fontSize.value || 16, 4, 200); changed = true; }
-  if (prop === 'strokeWidth' && 'width' in o) { o.width = +els.strokeWidth.value; changed = true; }
+  if (prop === 'strokeWidth' && 'width' in o) {
+    o.width = clamp(+els.strokeWidth.value || 1, 0.25, 50); changed = true;
+    if (o.type === 'line' && state.lineStyle !== 'doc') Object.assign(o, currentLineStyle(), { color: o.color });
+  }
+  if (prop === 'lineStyle' && o.type === 'line') { Object.assign(o, currentLineStyle(), { color: o.color }); changed = true; }
   if (changed) { drawOverlay(p); commit(before); }
 }
 
@@ -515,10 +569,11 @@ function setTool(tool) {
   els.imageBtn.classList.toggle('active', tool === 'image');
   els.viewer.className = 'viewer tool-' + tool;
   if (tool !== 'select') select(null, null);
-  if (tool === 'edittext') {
+  if (tool === 'edittext' || tool === 'line') {
     for (const p of state.pages) if (p.renderedKey) loadLines(p);
-    toast('Click any text in the PDF to edit it.');
   }
+  if (tool === 'edittext') toast('Click any text in the PDF to edit it.');
+  if (tool === 'line') toast('Drag to draw a line. Click a line in the document to copy its style.');
   for (const p of state.pages) if (p.viewport) drawOverlay(p);
 }
 
@@ -541,7 +596,7 @@ function attachPointerHandlers(p) {
       const objEl = e.target.closest('.obj');
       const sel = getSelected();
       if (handle && sel && sel.p === p) {
-        drag = { kind: 'resize', o: sel.o, before: snapshot(), start: [x, y], orig: { ...sel.o } };
+        drag = { kind: 'resize', o: sel.o, before: snapshot(), start: [x, y], orig: { ...sel.o }, handle: handle.dataset.handle };
       } else if (objEl) {
         const o = p.objects.find((q) => q.id === objEl.dataset.id);
         // Double-click / double-tap on text opens it for editing.
@@ -575,6 +630,11 @@ function attachPointerHandlers(p) {
         if (l) editLine(p, l);
       }
       return;
+    } else if (tool === 'line') {
+      const vEl = e.target.closest('.vline');
+      const start = toPdf(p, x, y);
+      const o = { id: uid(), type: 'line', x1: start[0], y1: start[1], x2: start[0], y2: start[1], ...currentLineStyle() };
+      drag = { kind: 'line', o, before: snapshot(), start: [x, y], vline: vEl ? p.vlines[+vEl.dataset.vline] : null, added: false };
     } else if (tool === 'draw') {
       const o = { id: uid(), type: 'path', points: [toPdf(p, x, y)], color: els.color.value, width: +els.strokeWidth.value };
       drag = { kind: 'draw', o, before: snapshot(), last: [x, y] };
@@ -606,6 +666,15 @@ function attachPointerHandlers(p) {
       drag.last = [x, y];
       o.points.push(toPdf(p, x, y));
       drawOverlay(p);
+    } else if (drag.kind === 'line') {
+      if (!drag.added) {
+        if (Math.hypot(x - drag.start[0], y - drag.start[1]) < 4) return;
+        drag.added = true;
+        p.objects.push(o);
+      }
+      const [qx, qy] = snapAngle(drag.start[0], drag.start[1], x, y, e.shiftKey);
+      [o.x2, o.y2] = toPdf(p, qx, qy);
+      drawOverlay(p);
     } else if (drag.kind === 'rect') {
       [o.x2, o.y2] = toPdf(p, clamp(x, 0, p.viewport.width), clamp(y, 0, p.viewport.height));
       drawOverlay(p);
@@ -618,7 +687,12 @@ function attachPointerHandlers(p) {
       moveObject(o, drag.orig, dx, dy);
       drawOverlay(p);
     } else if (drag.kind === 'resize') {
-      resizeObject(p, o, drag.orig, x, y);
+      if (o.type === 'line') {
+        const [sx, sy] = toScreen(p, drag.handle === 'p1' ? o.x2 : o.x1, drag.handle === 'p1' ? o.y2 : o.y1);
+        const [qx, qy] = snapAngle(sx, sy, x, y, e.shiftKey);
+        const [px, py] = toPdf(p, qx, qy);
+        if (drag.handle === 'p1') { o.x1 = px; o.y1 = py; } else { o.x2 = px; o.y2 = py; }
+      } else resizeObject(p, o, drag.orig, x, y);
       drawOverlay(p);
     }
   });
@@ -628,6 +702,11 @@ function attachPointerHandlers(p) {
     const d = drag;
     drag = null;
     if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+    if (d.kind === 'line' && !d.added) {
+      // A click (no drag) on a line in the document copies its style.
+      if (d.vline) pickLineStyle(d.vline);
+      return;
+    }
     if (d.kind === 'rect') {
       const r = screenRect(p, d.o);
       if (r.w < 3 || r.h < 3) { p.objects = p.objects.filter((q) => q !== d.o); drawOverlay(p); return; }
@@ -650,8 +729,44 @@ function attachPointerHandlers(p) {
 
 let lastTap = { id: null, t: 0 };
 
+// Snap to horizontal / vertical when close (or always with Shift: 45° steps).
+function snapAngle(x0, y0, x, y, force) {
+  const dx = x - x0, dy = y - y0;
+  const len = Math.hypot(dx, dy);
+  const ang = Math.atan2(dy, dx);
+  const step = force ? Math.PI / 4 : Math.PI / 2;
+  const snapped = Math.round(ang / step) * step;
+  if (force || Math.abs(ang - snapped) < (4 * Math.PI) / 180) return [x0 + len * Math.cos(snapped), y0 + len * Math.sin(snapped)];
+  return [x, y];
+}
+
+// Line settings from the toolbar.
+function currentLineStyle() {
+  const w = clamp(+els.strokeWidth.value || 1, 0.25, 50);
+  const color = els.color.value;
+  if (state.lineStyle === 'doc' && state.docLineStyle) {
+    const d = state.docLineStyle;
+    return { color, width: w, dash: d.dash ? d.dash.map((v) => (v * w) / d.width) : null, phase: 0, cap: d.cap };
+  }
+  if (state.lineStyle === 'dashed') return { color, width: w, dash: [Math.max(3, w * 3), Math.max(2, w * 2)], phase: 0, cap: 'butt' };
+  if (state.lineStyle === 'dotted') return { color, width: w, dash: [0, Math.max(2, w * 2)], phase: 0, cap: 'round' };
+  return { color, width: w, dash: null, phase: 0, cap: 'butt' };
+}
+
+// Copy the style of a line found in the document into the toolbar.
+function pickLineStyle(l) {
+  state.docLineStyle = { dash: l.dash, cap: l.cap, width: l.width };
+  state.lineStyle = 'doc';
+  els.docStyleOpt.hidden = false;
+  els.docStyleOpt.textContent = 'Document: ' + describeLine(l);
+  els.lineStyle.value = 'doc';
+  els.strokeWidth.value = +l.width.toFixed(2);
+  els.color.value = l.color;
+  toast('Line style copied: ' + describeLine(l) + '. Now drag to draw.');
+}
+
 function moveObject(o, orig, dx, dy) {
-  if (o.type === 'rect' || o.type === 'image') {
+  if (o.type === 'rect' || o.type === 'image' || o.type === 'line') {
     o.x1 = orig.x1 + dx; o.x2 = orig.x2 + dx; o.y1 = orig.y1 + dy; o.y2 = orig.y2 + dy;
   } else if (o.type === 'text') {
     o.x = orig.x + dx; o.y = orig.y + dy;
@@ -843,15 +958,136 @@ async function loadLines(p) {
   if (p.lines || p.linesLoading) return;
   p.linesLoading = true;
   try {
-    const tc = await p.pdfPage.getTextContent();
+    const [tc, ops] = await Promise.all([p.pdfPage.getTextContent(), p.pdfPage.getOperatorList().catch(() => null)]);
     p.textStyles = tc.styles;
+    p.vlines = ops ? extractVectorLines(ops) : [];
     p.lines = groupLines(tc.items.filter((it) => typeof it.str === 'string'), tc.styles);
   } catch (err) {
     console.error(err);
     p.lines = [];
   }
   p.linesLoading = false;
-  if (state.tool === 'edittext') drawOverlay(p);
+  if (state.tool === 'edittext' || state.tool === 'line') drawOverlay(p);
+}
+
+// ---------- Lines already drawn in the PDF ----------
+// Walks the page's drawing operations and collects straight stroked segments with their
+// width, colour and dash pattern, plus thin filled rectangles (often used for table rules).
+const mulM = (m, n) => [
+  m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+  m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+  m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+const applyM = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
+function extractVectorLines(ops) {
+  const OPS = pdfjsLib.OPS;
+  const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const FILLS = new Set([OPS.fill, OPS.eoFill]);
+  const capName = (c) => (c === 1 ? 'round' : c === 2 ? 'square' : 'butt');
+  let st = { m: [1, 0, 0, 1, 0, 0], lw: 1, dash: [], phase: 0, cap: 0, stroke: '#000000', fill: '#000000' };
+  const stack = [];
+  const out = [];
+  const { fnArray, argsArray } = ops;
+  for (let i = 0; i < fnArray.length && out.length < 4000; i++) {
+    const fn = fnArray[i], args = argsArray[i];
+    switch (fn) {
+      case OPS.save: stack.push({ ...st }); break;
+      case OPS.restore: if (stack.length) st = stack.pop(); break;
+      case OPS.transform: st.m = mulM(st.m, args); break;
+      case OPS.paintFormXObjectBegin: stack.push({ ...st }); if (args?.[0]) st.m = mulM(st.m, args[0]); break;
+      case OPS.paintFormXObjectEnd: if (stack.length) st = stack.pop(); break;
+      case OPS.setLineWidth: st.lw = args[0]; break;
+      case OPS.setLineCap: st.cap = args[0]; break;
+      case OPS.setDash: st.dash = [...(args[0] || [])]; st.phase = args[1] || 0; break;
+      case OPS.setStrokeRGBColor: if (typeof args[0] === 'string') st.stroke = args[0]; break;
+      case OPS.setFillRGBColor: if (typeof args[0] === 'string') st.fill = args[0]; break;
+      case OPS.setGState:
+        for (const [k, v] of args[0] || []) {
+          if (k === 'LW') st.lw = v;
+          if (k === 'LC') st.cap = v;
+          if (k === 'D') { st.dash = [...(v[0] || [])]; st.phase = v[1] || 0; }
+        }
+        break;
+      case OPS.constructPath: {
+        const [op, [buf]] = args;
+        if (!buf) break;
+        const isStroke = STROKES.has(op), isFill = FILLS.has(op);
+        if (!isStroke && !isFill) break;
+        const scale = Math.sqrt(Math.abs(st.m[0] * st.m[3] - st.m[1] * st.m[2])) || 1;
+        for (const sub of splitSubpaths(buf)) {
+          if (sub.curved) continue;
+          const pts = sub.pts.map(([x, y]) => applyM(st.m, x, y));
+          if (isStroke) {
+            const width = Math.max(st.lw * scale, 0.5);
+            const segs = [];
+            for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1], pts[k]]);
+            if (sub.closed && pts.length > 2) segs.push([pts[pts.length - 1], pts[0]]);
+            for (const [a, b] of segs) {
+              if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) continue;
+              out.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], width, color: st.stroke,
+                dash: st.dash.length && st.dash.some((d) => d > 0) ? st.dash.map((d) => d * scale) : null,
+                phase: st.phase * scale, cap: capName(st.cap) });
+            }
+          } else if (pts.length >= 4) {
+            // A thin axis-aligned filled rectangle drawn as a rule.
+            const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+            const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+            const axis = pts.length <= 5 && pts.every((q, k) => { const r = pts[(k + 1) % pts.length]; return Math.abs(q[0] - r[0]) < 0.01 || Math.abs(q[1] - r[1]) < 0.01; });
+            if (!axis) continue;
+            const thin = Math.min(w, h), long = Math.max(w, h);
+            if (thin > 3 || long < 4 || long < thin * 4) continue;
+            const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+            const seg = w >= h
+              ? { x1: Math.min(...xs), y1: cy, x2: Math.max(...xs), y2: cy }
+              : { x1: cx, y1: Math.min(...ys), x2: cx, y2: Math.max(...ys) };
+            out.push({ ...seg, width: Math.max(thin, 0.25), color: st.fill, dash: null, phase: 0, cap: 'butt' });
+          }
+        }
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function splitSubpaths(buf) {
+  const subs = [];
+  let cur = null;
+  for (let i = 0; i < buf.length;) {
+    switch (buf[i++]) {
+      case 0: cur = { pts: [[buf[i++], buf[i++]]], curved: false, closed: false }; subs.push(cur); break;
+      case 1: if (!cur) { cur = { pts: [], curved: false, closed: false }; subs.push(cur); } cur.pts.push([buf[i++], buf[i++]]); break;
+      case 2: i += 6; if (cur) cur.curved = true; break;
+      case 3: i += 4; if (cur) cur.curved = true; break;
+      case 4: if (cur) cur.closed = true; break;
+      default: return subs;
+    }
+  }
+  return subs;
+}
+
+// Clip a document line to a rectangle (Liang–Barsky), keeping the dash pattern in step.
+function clipLine(l, r) {
+  const pad = l.width / 2;
+  const xmin = Math.min(r.x1, r.x2) - pad, xmax = Math.max(r.x1, r.x2) + pad;
+  const ymin = Math.min(r.y1, r.y2) - pad, ymax = Math.max(r.y1, r.y2) + pad;
+  const dx = l.x2 - l.x1, dy = l.y2 - l.y1;
+  let t0 = 0, t1 = 1;
+  for (const [pp, q] of [[-dx, l.x1 - xmin], [dx, xmax - l.x1], [-dy, l.y1 - ymin], [dy, ymax - l.y1]]) {
+    if (pp === 0) { if (q < 0) return null; continue; }
+    const t = q / pp;
+    if (pp < 0) { if (t > t1) return null; if (t > t0) t0 = t; }
+    else { if (t < t0) return null; if (t < t1) t1 = t; }
+  }
+  if (t1 - t0 < 1e-6) return null;
+  const len = Math.hypot(dx, dy);
+  return { ...l, x1: l.x1 + t0 * dx, y1: l.y1 + t0 * dy, x2: l.x1 + t1 * dx, y2: l.y1 + t1 * dy,
+    phase: (l.phase || 0) + t0 * len };
+}
+
+function describeLine(l) {
+  const kind = !l.dash ? 'solid' : (l.cap === 'round' && l.dash[0] < 0.5 * l.width) || l.dash[0] <= l.width * 1.5 ? 'dotted' : 'dashed';
+  return `${kind} · ${+l.width.toFixed(2)}pt`;
 }
 
 function groupLines(items, styles) {
@@ -870,11 +1106,14 @@ function groupLines(items, styles) {
     const perp = e * v[0] + f * v[1];
     const width = it.width || 0;
 
+    // Whitespace-only items can span big gaps (e.g. between table columns); never let them join runs.
+    if (!it.str.trim()) { if (cur) cur.pendingSpace = true; if (it.hasEOL) cur = null; continue; }
     if (cur && cur.fontName === it.fontName && cur.rot === deg && Math.abs(cur.size - size) < 0.6 &&
         Math.abs(cur.perp - perp) < size * 0.3) {
       const gap = along - cur.end;
       if (gap > -size * 0.5 && gap < size * 1.2) {
-        if (gap > size * 0.15 && !cur.str.endsWith(' ') && !it.str.startsWith(' ')) cur.str += ' ';
+        if ((gap > size * 0.15 || cur.pendingSpace) && !cur.str.endsWith(' ') && !it.str.startsWith(' ')) cur.str += ' ';
+        cur.pendingSpace = false;
         cur.str += it.str;
         cur.end = Math.max(cur.end, along + width);
         if (it.hasEOL) cur = null;
@@ -970,6 +1209,7 @@ function lineToObject(p, l) {
     id: uid(), type: 'text', text: l.str, original: l.str, lineKey: l.key,
     color: colors.text, font, size, rot: l.rot, x: l.x, y: l.y,
     cover: { ...rect, color: colors.bg },
+    lines: (p.vlines || []).map((v) => clipLine(v, rect)).filter(Boolean),
     detectedName: name, detectedSize: size, detectedFont: font, detectedColor: colors.text,
   };
 }
@@ -1066,98 +1306,122 @@ function setZoom(z) {
 }
 
 // ---------- Export ----------
+// Builds the edited PDF. Used by both Preview and Download, so they always match.
+async function buildPdf() {
+  const doc = await PDFDocument.load(state.bytes, { ignoreEncryption: true });
+  const docPages = doc.getPages();
+  const fonts = {};
+  const embeddedImages = new Map();
+  let replacedChars = false;
+
+  const getFont = async (name) => (fonts[name] ??= await doc.embedFont(StandardFonts[name]));
+  const getImage = async (id) => {
+    if (!embeddedImages.has(id)) {
+      const img = state.images.get(id);
+      embeddedImages.set(id, img.mime === 'image/png' ? await doc.embedPng(img.bytes) : await doc.embedJpg(img.bytes));
+    }
+    return embeddedImages.get(id);
+  };
+
+  for (const p of state.pages) {
+    if (p.deleted) continue;
+    const page = docPages[p.index];
+    if (p.extraRotate) page.setRotation(degrees(viewRotation(p)));
+    if (!p.objects.length) continue;
+
+    // Isolate the original content so leftover graphics state can't shift our drawings.
+    const ctx = doc.context;
+    const start = ctx.register(ctx.contentStream([pushGraphicsState()]));
+    const stop = ctx.register(ctx.contentStream([popGraphicsState()]));
+    page.node.wrapContentStreams(start, stop);
+
+    for (const o of p.objects) {
+      if (o.type === 'line') {
+        drawPdfLine(page, o);
+      } else if (o.type === 'rect') {
+        const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2);
+        const width = Math.abs(o.x2 - o.x1), height = Math.abs(o.y2 - o.y1);
+        if (o.kind === 'whiteout') {
+          page.drawRectangle({ x, y, width, height, color: rgb(1, 1, 1) });
+        } else if (o.kind === 'highlight') {
+          page.drawRectangle({ x, y, width, height, color: hexToRgb(HIGHLIGHT_COLOR), opacity: 0.45, blendMode: BlendMode.Multiply });
+        } else {
+          page.drawRectangle({ x, y, width, height, borderColor: hexToRgb(o.color), borderWidth: o.width });
+        }
+      } else if (o.type === 'path') {
+        // drawSvgPath flips the y axis, so negate y to stay in PDF coordinates.
+        const d = o.points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${(-y).toFixed(2)}`).join(' ');
+        page.drawSvgPath(d, { x: 0, y: 0, borderColor: hexToRgb(o.color), borderWidth: o.width, borderLineCap: LineCapStyle.Round });
+      } else if (o.type === 'text') {
+        if (o.cover) {
+          const c = o.cover;
+          page.drawRectangle({ x: Math.min(c.x1, c.x2), y: Math.min(c.y1, c.y2),
+            width: Math.abs(c.x2 - c.x1), height: Math.abs(c.y2 - c.y1), color: hexToRgb(c.color) });
+          // Put back any lines of the document (underlines, table borders…) that the cover hid.
+          for (const l of o.lines || []) drawPdfLine(page, l);
+        }
+        if (!o.text) continue;
+        const font = await getFont(o.font);
+        const supported = new Set(font.getCharacterSet());
+        const text = [...o.text].map((ch) => {
+          if (ch === '\n' || supported.has(ch.codePointAt(0))) return ch;
+          replacedChars = true;
+          return '?';
+        }).join('');
+        page.drawText(text, { x: o.x, y: o.y, size: o.size, font, color: hexToRgb(o.color),
+          lineHeight: o.size * LINE_HEIGHT, rotate: degrees(o.rot) });
+      } else if (o.type === 'image') {
+        const img = await getImage(o.imgId);
+        const xmin = Math.min(o.x1, o.x2), xmax = Math.max(o.x1, o.x2);
+        const ymin = Math.min(o.y1, o.y2), ymax = Math.max(o.y1, o.y2);
+        const xs = xmax - xmin, ys = ymax - ymin;
+        // pdf-lib rotates around the image's bottom-left corner; pick that corner so
+        // the rotated image fills the same box that was shown on screen.
+        const place = {
+          0:   { x: xmin, y: ymin, width: xs, height: ys },
+          90:  { x: xmax, y: ymin, width: ys, height: xs },
+          180: { x: xmax, y: ymax, width: xs, height: ys },
+          270: { x: xmin, y: ymax, width: ys, height: xs },
+        }[o.rot];
+        page.drawImage(img, { ...place, rotate: degrees(o.rot) });
+      }
+    }
+  }
+
+
+  // Remove deleted pages last, highest index first.
+  state.pages.filter((p) => p.deleted).map((p) => p.index).sort((a, b) => b - a).forEach((i) => doc.removePage(i));
+  return { bytes: await doc.save(), replacedChars };
+}
+
+function drawPdfLine(page, l) {
+  page.drawLine({
+    start: { x: l.x1, y: l.y1 }, end: { x: l.x2, y: l.y2 },
+    thickness: l.width, color: hexToRgb(l.color),
+    dashArray: l.dash && l.dash.length ? l.dash : undefined,
+    dashPhase: l.dash && l.dash.length ? l.phase || 0 : undefined,
+    lineCap: l.cap === 'round' ? LineCapStyle.Round : l.cap === 'square' ? LineCapStyle.Projecting : LineCapStyle.Butt,
+  });
+}
+
+function saveBytes(bytes) {
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = state.fileName.replace(/\.pdf$/i, '') + '-edited.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
 async function download() {
   closeTextEditor(false);
   setLoading(true, 'Preparing your PDF…');
   try {
-    const doc = await PDFDocument.load(state.bytes, { ignoreEncryption: true });
-    const docPages = doc.getPages();
-    const fonts = {};
-    const embeddedImages = new Map();
-    let replacedChars = false;
-
-    const getFont = async (name) => (fonts[name] ??= await doc.embedFont(StandardFonts[name]));
-    const getImage = async (id) => {
-      if (!embeddedImages.has(id)) {
-        const img = state.images.get(id);
-        embeddedImages.set(id, img.mime === 'image/png' ? await doc.embedPng(img.bytes) : await doc.embedJpg(img.bytes));
-      }
-      return embeddedImages.get(id);
-    };
-
-    for (const p of state.pages) {
-      if (p.deleted) continue;
-      const page = docPages[p.index];
-      if (p.extraRotate) page.setRotation(degrees(viewRotation(p)));
-      if (!p.objects.length) continue;
-
-      // Isolate the original content so leftover graphics state can't shift our drawings.
-      const ctx = doc.context;
-      const start = ctx.register(ctx.contentStream([pushGraphicsState()]));
-      const stop = ctx.register(ctx.contentStream([popGraphicsState()]));
-      page.node.wrapContentStreams(start, stop);
-
-      for (const o of p.objects) {
-        if (o.type === 'rect') {
-          const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2);
-          const width = Math.abs(o.x2 - o.x1), height = Math.abs(o.y2 - o.y1);
-          if (o.kind === 'whiteout') {
-            page.drawRectangle({ x, y, width, height, color: rgb(1, 1, 1) });
-          } else if (o.kind === 'highlight') {
-            page.drawRectangle({ x, y, width, height, color: hexToRgb(HIGHLIGHT_COLOR), opacity: 0.45, blendMode: BlendMode.Multiply });
-          } else {
-            page.drawRectangle({ x, y, width, height, borderColor: hexToRgb(o.color), borderWidth: o.width });
-          }
-        } else if (o.type === 'path') {
-          // drawSvgPath flips the y axis, so negate y to stay in PDF coordinates.
-          const d = o.points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${(-y).toFixed(2)}`).join(' ');
-          page.drawSvgPath(d, { x: 0, y: 0, borderColor: hexToRgb(o.color), borderWidth: o.width, borderLineCap: LineCapStyle.Round });
-        } else if (o.type === 'text') {
-          if (o.cover) {
-            const c = o.cover;
-            page.drawRectangle({ x: Math.min(c.x1, c.x2), y: Math.min(c.y1, c.y2),
-              width: Math.abs(c.x2 - c.x1), height: Math.abs(c.y2 - c.y1), color: hexToRgb(c.color) });
-          }
-          if (!o.text) continue;
-          const font = await getFont(o.font);
-          const supported = new Set(font.getCharacterSet());
-          const text = [...o.text].map((ch) => {
-            if (ch === '\n' || supported.has(ch.codePointAt(0))) return ch;
-            replacedChars = true;
-            return '?';
-          }).join('');
-          page.drawText(text, { x: o.x, y: o.y, size: o.size, font, color: hexToRgb(o.color),
-            lineHeight: o.size * LINE_HEIGHT, rotate: degrees(o.rot) });
-        } else if (o.type === 'image') {
-          const img = await getImage(o.imgId);
-          const xmin = Math.min(o.x1, o.x2), xmax = Math.max(o.x1, o.x2);
-          const ymin = Math.min(o.y1, o.y2), ymax = Math.max(o.y1, o.y2);
-          const xs = xmax - xmin, ys = ymax - ymin;
-          // pdf-lib rotates around the image's bottom-left corner; pick that corner so
-          // the rotated image fills the same box that was shown on screen.
-          const place = {
-            0:   { x: xmin, y: ymin, width: xs, height: ys },
-            90:  { x: xmax, y: ymin, width: ys, height: xs },
-            180: { x: xmax, y: ymax, width: xs, height: ys },
-            270: { x: xmin, y: ymax, width: ys, height: xs },
-          }[o.rot];
-          page.drawImage(img, { ...place, rotate: degrees(o.rot) });
-        }
-      }
-    }
-
-    // Remove deleted pages last, highest index first.
-    state.pages.filter((p) => p.deleted).map((p) => p.index).sort((a, b) => b - a).forEach((i) => doc.removePage(i));
-
-    const out = await doc.save();
-    const blob = new Blob([out], { type: 'application/pdf' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = state.fileName.replace(/\.pdf$/i, '') + '-edited.pdf';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const { bytes, replacedChars } = preview.bytes && preview.version === state.version
+      ? preview : await buildPdf();
+    saveBytes(bytes);
     toast(replacedChars
       ? 'Downloaded. Some characters aren’t supported by the built-in fonts and were replaced with “?”.'
       : 'Your edited PDF has been downloaded.');
@@ -1167,6 +1431,74 @@ async function download() {
   } finally {
     setLoading(false);
   }
+}
+
+// ---------- Preview ----------
+// Shows the real output file (built exactly as it will be downloaded), read-only.
+const preview = { bytes: null, replacedChars: false, version: -1, pdf: null, token: 0 };
+
+async function showPreview() {
+  closeTextEditor(false);
+  setMode('preview');
+  const token = ++preview.token;
+  els.previewPages.textContent = '';
+  setLoading(true, 'Building preview…');
+  try {
+    if (preview.version !== state.version || !preview.bytes) {
+      const built = await buildPdf();
+      Object.assign(preview, built, { version: state.version });
+    }
+    preview.pdf?.loadingTask?.destroy();
+    preview.pdf = await pdfjsLib.getDocument({
+      data: preview.bytes.slice(), cMapUrl: VENDOR + 'cmaps/', cMapPacked: true,
+      standardFontDataUrl: VENDOR + 'standard_fonts/', wasmUrl: VENDOR + 'wasm/', iccUrl: VENDOR + 'iccs/',
+    }).promise;
+    setLoading(false);
+    const n = preview.pdf.numPages;
+    els.previewInfo.textContent = `${n} page${n === 1 ? '' : 's'} · this is exactly what you’ll download` +
+      (preview.replacedChars ? ' · some unsupported characters show as “?”' : '');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const avail = Math.min(els.preview.clientWidth - 48, 1000);
+    for (let i = 1; i <= n; i++) {
+      if (token !== preview.token) return;
+      const page = await preview.pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(1.5, avail / base.width) });
+      const wrap = document.createElement('div');
+      wrap.className = 'preview-page';
+      const label = document.createElement('div');
+      label.className = 'page-bar';
+      label.textContent = `Page ${i} of ${n}`;
+      const c = document.createElement('canvas');
+      c.width = Math.floor(vp.width * dpr); c.height = Math.floor(vp.height * dpr);
+      c.style.width = vp.width + 'px'; c.style.height = vp.height + 'px';
+      wrap.append(label, c);
+      els.previewPages.appendChild(wrap);
+      await page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp,
+        transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+    }
+  } catch (err) {
+    console.error(err);
+    toast('Could not build the preview: ' + (err.message || err), true);
+    setMode('edit');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setMode(mode) {
+  const isPreview = mode === 'preview';
+  if (!isPreview) { preview.token++; preview.pdf?.loadingTask?.destroy(); preview.pdf = null; els.previewPages.textContent = ''; }
+  els.preview.hidden = !isPreview;
+  els.viewer.hidden = isPreview;
+  els.toolbar.hidden = isPreview;
+  els.tabEdit.classList.toggle('active', !isPreview);
+  els.tabPreview.classList.toggle('active', isPreview);
+  els.tabEdit.setAttribute('aria-selected', String(!isPreview));
+  els.tabPreview.setAttribute('aria-selected', String(isPreview));
+  const main = els.viewer.parentElement;
+  if (isPreview) { if (!els.preview.dataset.on) preview.editScroll = main.scrollTop; main.scrollTop = 0; els.preview.dataset.on = '1'; }
+  else if (els.preview.dataset.on) { delete els.preview.dataset.on; main.scrollTop = preview.editScroll || 0; }
 }
 
 // ---------- Wiring ----------
@@ -1209,6 +1541,14 @@ els.color.addEventListener('change', () => applyPropToSelected('color'));
 els.font.addEventListener('change', () => applyPropToSelected('font'));
 els.fontSize.addEventListener('change', () => applyPropToSelected('fontSize'));
 els.strokeWidth.addEventListener('change', () => applyPropToSelected('strokeWidth'));
+els.lineStyle.addEventListener('change', () => {
+  state.lineStyle = els.lineStyle.value;
+  applyPropToSelected('lineStyle');
+});
+els.tabEdit.addEventListener('click', () => setMode('edit'));
+els.tabPreview.addEventListener('click', showPreview);
+els.previewBack.addEventListener('click', () => setMode('edit'));
+els.previewDownload.addEventListener('click', download);
 
 els.undo.addEventListener('click', undo);
 els.redo.addEventListener('click', redo);
@@ -1221,13 +1561,18 @@ document.addEventListener('keydown', (e) => {
   if (!state.pdf) return;
   const typing = e.target.matches('input, textarea, select');
   const mod = e.ctrlKey || e.metaKey;
+  if (!els.preview.hidden) {
+    if (e.key === 'Escape') setMode('edit');
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); download(); }
+    return;
+  }
   if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); download(); return; }
   if (typing || mod || e.altKey) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selected) { e.preventDefault(); deleteSelected(); } return; }
   if (e.key === 'Escape') { setTool('select'); select(null, null); return; }
-  const keyTool = { e: 'edittext', v: 'select', t: 'text', d: 'draw', h: 'highlight', w: 'whiteout', r: 'box' }[e.key.toLowerCase()];
+  const keyTool = { l: 'line', e: 'edittext', v: 'select', t: 'text', d: 'draw', h: 'highlight', w: 'whiteout', r: 'box' }[e.key.toLowerCase()];
   if (keyTool) setTool(keyTool);
   if (e.key.toLowerCase() === 'i') els.imageInput.click();
 });
