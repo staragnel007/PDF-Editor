@@ -584,7 +584,8 @@ function attachPointerHandlers(p) {
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     if (textEditor) {
-      const keepGoing = state.tool === 'edittext' && e.target.closest('.textline, .obj-text');
+      const keepGoing = (state.tool === 'edittext' && e.target.closest('.textline, .obj-text')) ||
+        (state.tool === 'text' && e.target.closest('.obj-text'));
       closeTextEditor(false);
       if (!keepGoing && (state.tool === 'text' || state.tool === 'edittext')) return;
     }
@@ -616,7 +617,10 @@ function attachPointerHandlers(p) {
       }
     } else if (tool === 'text') {
       e.preventDefault();
-      openTextEditor(p, x, y, null);
+      const objEl = e.target.closest('.obj-text');
+      const o = objEl && p.objects.find((q) => q.id === objEl.dataset.id);
+      if (o) openTextEditor(p, 0, 0, o); // clicking existing text edits it
+      else openTextEditor(p, x, y, null);
       return;
     } else if (tool === 'edittext') {
       e.preventDefault();
