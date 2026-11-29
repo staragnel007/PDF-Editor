@@ -38,14 +38,26 @@ A web app for editing PDFs in the browser. Upload a PDF, edit it, and download t
 
 ## Running it
 
-The app is a static site with no build step. Serve the folder with any web server:
+The app is a static site with no build step. Run the included server (Node 18+):
 
 ```bash
-python3 -m http.server 8000
-# then open http://localhost:8000
+npm start
+# then open http://localhost:3000
 ```
 
+Any static file server works too, e.g. `python3 -m http.server 8000`.
+
 Opening `index.html` directly from disk (`file://`) won't work, because browsers block the module scripts that the app uses.
+
+### Hosting on Railway
+
+The repo includes a tiny dependency-free Node server (`server.js`) and a `package.json` with a `start` script, so Railway detects and runs it automatically.
+
+1. In Railway, click **New Project → Deploy from GitHub repo** and pick this repository.
+2. Once the first deploy finishes, open the service's **Settings → Networking** and click **Generate Domain** to get a public URL.
+3. Optional: in **Settings → Deploy**, set the **Healthcheck Path** to `/health`.
+
+The server listens on the `PORT` Railway provides, serves only the app's files, gzips text files, and makes sure visitors always load the latest version after a deploy. Locally: `npm start`, then open http://localhost:3000.
 
 ### Publishing on GitHub Pages
 
