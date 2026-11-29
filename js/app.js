@@ -43,7 +43,7 @@ const els = {
   landing: $('landing'), dropzone: $('dropzone'), viewer: $('viewer'),
   toolbar: $('toolbar'), actions: $('actions'),
   fileInput: $('fileInput'), imageInput: $('imageInput'),
-  nudgeGroup: $('nudgeGroup'), history: $('history'),
+  nudgeGroup: $('nudgeGroup'), history: $('history'), lpResume: $('lpResume'), lpResumeName: $('lpResumeName'), brandLink: $('brandLink'),
   lineBtn: $('lineBtn'), lineMenu: $('lineMenu'), lmStyles: $('lmStyles'), lmDoc: $('lmDoc'), lmWidth: $('lmWidth'),
   lmWidthNum: $('lmWidthNum'), lmChips: $('lmChips'), lmColors: $('lmColors'), lmColor: $('lmColor'), lmPreview: $('lmPreview'),
   pop: $('pop'), popTitle: $('popTitle'), popFontCard: $('popFontCard'), popDetected: $('popDetected'),
@@ -172,19 +172,14 @@ async function openFile(file) {
       });
     }
 
-    els.landing.hidden = true;
-    document.body.classList.remove('is-landing');
-    els.viewer.hidden = false;
-    buildViewer();
-    els.toolbar.hidden = false;
-    els.history.hidden = false;
-    els.actions.hidden = false;
-    els.tabs.hidden = false;
     Object.assign(preview, { bytes: null, version: -1 });
-    setMode('edit');
+    state.editScroll = 0;
+    showEditor(true);
     setTool('select');
     updateButtons();
-    document.title = file.name + ' — PDF Editor';
+    // Give the browser's Back button somewhere to go: Back returns to the landing page.
+    if (history.state?.view) history.replaceState({ view: 'editor' }, '');
+    else history.pushState({ view: 'editor' }, '');
   } catch (err) {
     console.error(err);
     const msg = err?.name === 'PasswordException'
@@ -1709,8 +1704,9 @@ async function download() {
 // Shows the real output file (built exactly as it will be downloaded), read-only.
 const preview = { bytes: null, replacedChars: false, version: -1, pdf: null, token: 0 };
 
-async function showPreview() {
+async function showPreview(push = true) {
   closeTextEditor(false);
+  if (push && history.state?.view !== 'preview') history.pushState({ view: 'preview' }, '');
   setMode('preview');
   const token = ++preview.token;
   els.previewPages.textContent = '';
@@ -1775,9 +1771,67 @@ function setMode(mode) {
   else if (els.preview.dataset.on) { delete els.preview.dataset.on; main.scrollTop = preview.editScroll || 0; }
 }
 
+// ---------- Landing ⇄ editor ⇄ preview, following the browser's Back / Forward ----------
+const LANDING_TITLE = document.title;
+
+function showLanding() {
+  closeTextEditor(false);
+  closeLineMenu();
+  hideHoverTip();
+  const main = els.viewer.parentElement;
+  if (!els.preview.hidden) setMode('edit');
+  if (!els.viewer.hidden) state.editScroll = main.scrollTop;
+  for (const el of [els.viewer, els.toolbar, els.history, els.actions, els.tabs, els.preview, els.editHint]) el.hidden = true;
+  document.documentElement.style.setProperty('--toast-bottom', '24px');
+  els.landing.hidden = false;
+  document.body.classList.add('is-landing');
+  // Offer a way back into the file that's still open.
+  els.lpResume.hidden = !state.pdf;
+  if (state.pdf) els.lpResumeName.textContent = state.fileName;
+  document.title = LANDING_TITLE;
+  main.scrollTop = 0;
+}
+
+function showEditor(fresh = false) {
+  els.landing.hidden = true;
+  els.landing.classList.remove('drag');
+  document.body.classList.remove('is-landing');
+  els.viewer.hidden = false;
+  if (fresh) buildViewer();
+  for (const el of [els.toolbar, els.history, els.actions, els.tabs]) el.hidden = false;
+  setMode('edit');
+  document.title = state.fileName + ' · PDFs Lab';
+  els.viewer.parentElement.scrollTop = state.editScroll || 0;
+}
+
+function leavePreview() {
+  if (history.state?.view === 'preview') history.back(); // popstate switches back to editing
+  else setMode('edit');
+}
+
+window.addEventListener('popstate', (e) => {
+  const view = e.state?.view;
+  if (!state.pdf || !view) { if (els.landing.hidden) showLanding(); return; }
+  if (!els.landing.hidden) showEditor();
+  if (view === 'preview') showPreview(false);
+  else if (!els.preview.hidden) setMode('edit');
+});
+
+els.lpResume.addEventListener('click', () => {
+  showEditor();
+  history.pushState({ view: 'editor' }, '');
+});
+els.brandLink.addEventListener('click', (e) => {
+  e.preventDefault();
+  if (els.landing.hidden) { showLanding(); history.pushState(null, ''); }
+});
+
 // ---------- Wiring ----------
 // Every "Choose a PDF" button on the landing page opens the file picker.
-document.querySelectorAll('#dropzone, .open-pdf').forEach((b) => b.addEventListener('click', () => els.fileInput.click()));
+document.querySelectorAll('#dropzone, .open-pdf').forEach((b) => b.addEventListener('click', () => {
+  if (state.undo.length && !confirmDiscard()) return;
+  els.fileInput.click();
+}));
 els.open.addEventListener('click', () => {
   if (state.undo.length && !confirmDiscard()) return;
   els.fileInput.click();
@@ -1845,9 +1899,9 @@ els.lineStyle.addEventListener('change', () => {
   applyPropToSelected('lineStyle');
   syncLineMenu();
 });
-els.tabEdit.addEventListener('click', () => setMode('edit'));
-els.tabPreview.addEventListener('click', showPreview);
-els.previewBack.addEventListener('click', () => setMode('edit'));
+els.tabEdit.addEventListener('click', leavePreview);
+els.tabPreview.addEventListener('click', () => showPreview());
+els.previewBack.addEventListener('click', leavePreview);
 els.previewDownload.addEventListener('click', download);
 
 els.undo.addEventListener('click', undo);
@@ -1916,7 +1970,7 @@ document.addEventListener('keydown', (e) => {
   const typing = e.target.matches('input, textarea, select');
   const mod = e.ctrlKey || e.metaKey;
   if (!els.preview.hidden) {
-    if (e.key === 'Escape') setMode('edit');
+    if (e.key === 'Escape') leavePreview();
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); download(); }
     return;
   }

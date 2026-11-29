@@ -9,15 +9,15 @@
   <meta name="theme-color" content="#223f9a" />
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fed' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=202611291739" />
+  <link rel="stylesheet" href="css/style.css?v=202611291751" />
 </head>
 <body class="is-landing">
   <header class="topbar">
-    <div class="brand">
+    <a class="brand" id="brandLink" href="/" title="Back to the PDFs Lab home page">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>
       <span>PDFs Lab</span>
-      <span class="version" title="App version">v261129.1739</span>
-    </div>
+      <span class="version" title="App version">v261129.1751</span>
+    </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
       <button class="tab active" id="tabEdit" role="tab" aria-selected="true">
@@ -142,6 +142,9 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose a PDF to edit
             </button>
             <p class="lp-sub">or drag one onto this page. No account, no upload.</p>
+            <button class="lp-resume" id="lpResume" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Continue editing <b id="lpResumeName"></b>
+            </button>
           </div>
 
           <div class="lp-desk" aria-hidden="true">
@@ -302,6 +305,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202611291739"></script>
+  <script type="module" src="js/app.js?v=202611291751"></script>
 </body>
 </html>
