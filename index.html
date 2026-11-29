@@ -9,14 +9,14 @@
   <meta name="theme-color" content="#223f9a" />
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fed' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=202611291751" />
+  <link rel="stylesheet" href="css/style.css?v=202611291804" />
 </head>
 <body class="is-landing">
   <header class="topbar">
     <a class="brand" id="brandLink" href="/" title="Back to the PDFs Lab home page">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>
       <span>PDFs Lab</span>
-      <span class="version" title="App version">v261129.1751</span>
+      <span class="version" title="App version">v261129.1804</span>
     </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -120,6 +120,7 @@
     </div>
 
     <div class="actions" id="actions" hidden>
+      <button class="ghost open-feedback" type="button" title="Tell us what to improve">Feedback</button>
       <button class="secondary" id="openBtn">Open another</button>
       <button class="primary" id="downloadBtn">
         <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Download PDF
@@ -178,11 +179,11 @@
           <div class="lp-privacy" id="privacy">
             <div>
               <h2>Nothing leaves your device</h2>
-              <p>Your PDF is opened and edited inside your browser. We never receive a copy, so private documents stay private.</p>
+              <p>Your PDF is opened and edited inside your browser. We never receive a copy, so private documents stay private. To improve the site we only count anonymous visits and which tools are used.</p>
             </div>
             <button class="lp-cta open-pdf" type="button">Choose a PDF to edit</button>
           </div>
-          <footer class="lp-foot"><span>PDFs Lab</span><span>pdfslab.com</span></footer>
+          <footer class="lp-foot"><span>PDFs Lab</span><button class="lp-link open-feedback" type="button">Send feedback</button><span>pdfslab.com</span></footer>
         </div>
       </div>
 
@@ -222,6 +223,23 @@
   <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />
   <input type="file" id="imageInput" accept="image/*" hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Feedback -->
+  <dialog class="fb" id="fbDialog" aria-labelledby="fbTitle">
+    <form id="fbForm" method="dialog">
+      <h2 id="fbTitle">Send feedback</h2>
+      <p class="fb-sub">Found a problem or want a feature? The PDFs Lab team reads every message.</p>
+      <label for="fbMessage">Your message</label>
+      <textarea id="fbMessage" rows="5" maxlength="2000" required placeholder="What should we fix or add?"></textarea>
+      <label for="fbEmail">Email <span>(optional, if you'd like a reply)</span></label>
+      <input id="fbEmail" type="email" maxlength="200" autocomplete="email" placeholder="you@example.com" />
+      <p class="fb-status" id="fbStatus" role="status"></p>
+      <div class="fb-foot">
+        <button class="secondary" value="cancel" formnovalidate>Cancel</button>
+        <button class="primary" id="fbSend" value="send">Send feedback</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Line tool dropdown -->
   <div class="dd" id="lineMenu" role="dialog" aria-label="Line style" hidden>
@@ -305,6 +323,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202611291751"></script>
+  <script type="module" src="js/app.js?v=202611291804"></script>
 </body>
 </html>

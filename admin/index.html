@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Founders · PDFs Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23223f9a' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
+  <link rel="preload" href="/vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/admin/admin.css?v=202611291804" />
+</head>
+<body>
+  <!-- Sign in -->
+  <main class="login" id="login" hidden>
+    <form class="login-card" id="loginForm">
+      <div class="logo"><i aria-hidden="true"></i>PDFs Lab</div>
+      <h1>Founders</h1>
+      <p>Sign in to see how the site is doing.</p>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus />
+      <p class="login-error" id="loginError" role="alert"></p>
+      <button type="submit" id="loginBtn">Sign in</button>
+      <a class="back" href="/">Back to pdfslab.com</a>
+    </form>
+  </main>
+
+  <!-- Dashboard -->
+  <div class="dash" id="dash" hidden>
+    <header class="top">
+      <div class="top-inner">
+        <a class="logo" href="/" title="Open pdfslab.com"><i aria-hidden="true"></i>PDFs Lab</a>
+        <h1>Founders dashboard</h1>
+        <div class="top-actions">
+          <div class="range" role="radiogroup" aria-label="Time period" id="range">
+            <button role="radio" data-days="7">7 days</button>
+            <button role="radio" data-days="30" aria-checked="true">30 days</button>
+            <button role="radio" data-days="90">90 days</button>
+          </div>
+          <button class="ghost" id="refresh" title="Load the latest numbers">Refresh</button>
+          <button class="ghost" id="logout">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="body">
+      <p class="updated" id="updated"></p>
+
+      <section class="tiles" id="tiles" aria-label="Key numbers"></section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Daily activity</h2>
+          <button class="link" id="tableToggle" aria-expanded="false">Show as table</button>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="chart" id="chart"></div>
+        <div class="table-wrap" id="tableWrap" hidden></div>
+      </section>
+
+      <div class="two">
+        <section class="card">
+          <div class="card-head"><h2>Tools people use</h2><span class="hint">Files where the tool was used</span></div>
+          <div class="bars" id="tools"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Site health</h2></div>
+          <dl class="health" id="health"></dl>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><h2>Feedback <span class="count" id="fbCount"></span></h2></div>
+        <ul class="feedback" id="feedback"></ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Errors in visitors’ browsers</h2><button class="link danger" id="clearErrors">Clear list</button></div>
+        <div class="errors" id="errors"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="tip" id="tip" role="status" hidden></div>
+  <script src="/admin/admin.js?v=202611291804"></script>
+</body>
+</html>

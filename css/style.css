@@ -411,3 +411,21 @@ body.is-landing main { background: #172c6e; }
 .dd-preview { margin-top: 14px; background: #f7f8fa; border: 1px dashed var(--border); border-radius: 9px; padding: 8px 6px; }
 .dd-preview svg { display: block; width: 100%; height: 28px; overflow: visible; }
 .dd-tip { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+
+/* ---------- Feedback dialog ---------- */
+.ghost { background: none; border: 0; color: var(--muted); font-weight: 600; font-size: 14px; padding: 8px 10px; border-radius: 9px; }
+.ghost:hover { background: #f1f3f7; color: var(--text); }
+.lp-link { background: none; border: 0; padding: 0; font: inherit; color: #c7d2f2; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lp-link:hover { color: #fff; }
+.fb { width: min(460px, calc(100vw - 32px)); border: 0; border-radius: 16px; padding: 22px 22px 18px; color: var(--text);
+  box-shadow: 0 24px 60px rgba(16, 24, 40, .3); }
+.fb::backdrop { background: rgba(16, 24, 40, .45); }
+.fb h2 { margin: 0 0 4px; font-size: 19px; }
+.fb-sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.fb label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+.fb label span { font-weight: 400; color: var(--muted); }
+.fb textarea, .fb input { width: 100%; font: inherit; font-size: 14px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text); resize: vertical; }
+.fb textarea:focus, .fb input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fb-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.fb-status.error { color: var(--danger); }
+.fb-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

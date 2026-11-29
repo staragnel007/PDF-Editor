@@ -43,7 +43,8 @@ const els = {
   landing: $('landing'), dropzone: $('dropzone'), viewer: $('viewer'),
   toolbar: $('toolbar'), actions: $('actions'),
   fileInput: $('fileInput'), imageInput: $('imageInput'),
-  nudgeGroup: $('nudgeGroup'), history: $('history'), lpResume: $('lpResume'), lpResumeName: $('lpResumeName'), brandLink: $('brandLink'),
+  nudgeGroup: $('nudgeGroup'),
+  fbDialog: $('fbDialog'), fbForm: $('fbForm'), fbMessage: $('fbMessage'), fbEmail: $('fbEmail'), fbSend: $('fbSend'), fbStatus: $('fbStatus'), history: $('history'), lpResume: $('lpResume'), lpResumeName: $('lpResumeName'), brandLink: $('brandLink'),
   lineBtn: $('lineBtn'), lineMenu: $('lineMenu'), lmStyles: $('lmStyles'), lmDoc: $('lmDoc'), lmWidth: $('lmWidth'),
   lmWidthNum: $('lmWidthNum'), lmChips: $('lmChips'), lmColors: $('lmColors'), lmColor: $('lmColor'), lmPreview: $('lmPreview'),
   pop: $('pop'), popTitle: $('popTitle'), popFontCard: $('popFontCard'), popDetected: $('popDetected'),
@@ -128,6 +129,48 @@ function pointerPos(e, svg) {
   return [e.clientX - r.left, e.clientY - r.top];
 }
 
+// ---------- Anonymous usage counts ----------
+// Only counts like "a PDF was opened" or "the Line tool was used" are sent, never anything
+// from the file. Skipped when the browser asks not to be tracked, or when there is no server.
+const TRACK = navigator.doNotTrack !== '1' && window.doNotTrack !== '1' &&
+  /^https?:$/.test(location.protocol) && !location.hostname.endsWith('github.io');
+function track(type, tool) {
+  if (!TRACK) return;
+  const body = JSON.stringify(tool ? { type: 'tool', tool } : { type });
+  try {
+    if (!navigator.sendBeacon?.('/api/event', new Blob([body], { type: 'application/json' }))) {
+      fetch('/api/event', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+    }
+  } catch { /* counting must never break the app */ }
+}
+const toolsUsed = new Set(); // count each tool once per opened file
+function trackTool(tool) {
+  if (toolsUsed.has(tool)) return;
+  toolsUsed.add(tool);
+  track('tool', tool);
+}
+try {
+  if (!sessionStorage.getItem('pl.visit')) { sessionStorage.setItem('pl.visit', '1'); track('visit'); }
+} catch { track('visit'); }
+
+// Report the app's own errors (not those from browser extensions), at most 5 per visit.
+let errorsSent = 0;
+function reportError(message, where) {
+  if (!TRACK || errorsSent >= 5 || !message) return;
+  errorsSent++;
+  fetch('/api/error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ message: String(message).slice(0, 300), where: String(where || '').slice(0, 200) }) }).catch(() => {});
+}
+window.addEventListener('error', (e) => {
+  if (e.filename && !e.filename.startsWith(location.origin)) return;
+  reportError(e.message, `${(e.filename || '').replace(location.origin, '')}:${e.lineno || 0}`);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  if (r?.name === 'RenderingCancelledException') return;
+  reportError(r?.message || String(r), (r?.stack || '').split('\n')[1]?.trim().replace(location.origin, ''));
+});
+
 // ---------- Loading a PDF ----------
 async function openFile(file) {
   if (!file) return;
@@ -174,6 +217,8 @@ async function openFile(file) {
 
     Object.assign(preview, { bytes: null, version: -1 });
     state.editScroll = 0;
+    toolsUsed.clear();
+    track('open');
     showEditor(true);
     setTool('select');
     updateButtons();
@@ -182,6 +227,7 @@ async function openFile(file) {
     else history.pushState({ view: 'editor' }, '');
   } catch (err) {
     console.error(err);
+    if (err?.name !== 'PasswordException') reportError('Could not open PDF: ' + (err?.message || err), 'openFile');
     const msg = err?.name === 'PasswordException'
       ? 'This PDF is password-protected. Remove the password and try again.'
       : 'Could not open this PDF. It may be damaged or encrypted.';
@@ -613,6 +659,7 @@ function showToolProps(tool) {
 }
 
 function setTool(tool) {
+  if (tool !== 'select' && state.pdf) trackTool(tool);
   closeTextEditor(false);
   showToolProps(tool);
   if (tool !== 'line') closeLineMenu();
@@ -1544,6 +1591,7 @@ function placeImage(p, x, y) {
 
 // ---------- Pages ----------
 function rotatePage(p, delta) {
+  trackTool('rotate');
   closeTextEditor(false);
   const before = snapshot();
   p.extraRotate = mod360(p.extraRotate + delta);
@@ -1552,6 +1600,7 @@ function rotatePage(p, delta) {
 }
 
 function deletePage(p) {
+  trackTool('deletepage');
   if (state.pages.filter((q) => !q.deleted).length <= 1) return;
   closeTextEditor(false);
   const before = snapshot();
@@ -1689,6 +1738,7 @@ async function download() {
     const { bytes, replacedChars } = preview.bytes && preview.version === state.version
       ? preview : await buildPdf();
     saveBytes(bytes);
+    track('download');
     toast(replacedChars
       ? 'Downloaded. Some characters aren’t supported by the built-in fonts and were replaced with “?”.'
       : 'Your edited PDF has been downloaded.');
@@ -1707,6 +1757,7 @@ const preview = { bytes: null, replacedChars: false, version: -1, pdf: null, tok
 async function showPreview(push = true) {
   closeTextEditor(false);
   if (push && history.state?.view !== 'preview') history.pushState({ view: 'preview' }, '');
+  if (push) track('preview');
   setMode('preview');
   const token = ++preview.token;
   els.previewPages.textContent = '';
@@ -1825,6 +1876,38 @@ els.brandLink.addEventListener('click', (e) => {
   e.preventDefault();
   if (els.landing.hidden) { showLanding(); history.pushState(null, ''); }
 });
+
+// ---------- Feedback ----------
+function openFeedback() {
+  els.fbStatus.textContent = '';
+  els.fbStatus.className = 'fb-status';
+  els.fbSend.disabled = false;
+  els.fbDialog.showModal();
+  els.fbMessage.focus();
+}
+els.fbForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (e.submitter?.value === 'cancel') { els.fbDialog.close(); return; }
+  const message = els.fbMessage.value.trim();
+  if (!message) { els.fbMessage.focus(); return; }
+  els.fbSend.disabled = true;
+  els.fbStatus.textContent = 'Sending…';
+  els.fbStatus.className = 'fb-status';
+  try {
+    const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, email: els.fbEmail.value.trim(), page: els.landing.hidden ? 'editor' : 'home' }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Your message couldn’t be sent. Please try again.');
+    els.fbForm.reset();
+    els.fbDialog.close();
+    toast('Thanks! Your feedback was sent.');
+  } catch (err) {
+    els.fbStatus.textContent = err.message.startsWith('Failed to fetch') ? 'You seem to be offline. Please try again.' : err.message;
+    els.fbStatus.className = 'fb-status error';
+    els.fbSend.disabled = false;
+  }
+});
+document.querySelectorAll('.open-feedback').forEach((b) => b.addEventListener('click', openFeedback));
 
 // ---------- Wiring ----------
 // Every "Choose a PDF" button on the landing page opens the file picker.
@@ -1967,6 +2050,7 @@ els.download.addEventListener('click', download);
 
 document.addEventListener('keydown', (e) => {
   if (!state.pdf) return;
+  if (els.fbDialog.open) return;
   const typing = e.target.matches('input, textarea, select');
   const mod = e.ctrlKey || e.metaKey;
   if (!els.preview.hidden) {

@@ -61,6 +61,17 @@ The repo includes a tiny dependency-free Node server (`server.js`) and a `packag
 
 The server listens on the `PORT` Railway provides, serves only the app's files, gzips text files, and makes sure visitors always load the latest version after a deploy. Locally: `npm start`, then open http://localhost:3000.
 
+### Founders admin page
+
+Visit `/admin` and sign in with the password set in the `ADMIN_PASSWORD` variable on Railway. If that variable isn't set, the admin page stays switched off. The dashboard shows:
+
+- Visitors, visits, PDFs opened, previews and downloads per day, with a chart and table
+- Which tools people use
+- Site health: uptime, memory, storage and version
+- Feedback sent from the site, and errors that happened in visitors' browsers
+
+Stats are saved to `stats.json` on the Railway volume (`RAILWAY_VOLUME_MOUNT_PATH`), or in `DATA_DIR` if that's set. Days are counted in `STATS_TIMEZONE`, which defaults to Asia/Kolkata. Only anonymous counts are collected, never anything from a PDF. Browsers that send Do Not Track are not counted.
+
 ### Publishing on GitHub Pages
 
 1. On GitHub, go to **Settings → Pages**.
