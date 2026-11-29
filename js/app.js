@@ -171,6 +171,7 @@ async function openFile(file) {
     }
 
     els.landing.hidden = true;
+    document.body.classList.remove('is-landing');
     els.viewer.hidden = false;
     buildViewer();
     els.toolbar.hidden = false;
@@ -1683,8 +1684,8 @@ function setMode(mode) {
 }
 
 // ---------- Wiring ----------
-els.dropzone.addEventListener('click', () => els.fileInput.click());
-els.dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); } });
+// Every "Choose a PDF" button on the landing page opens the file picker.
+document.querySelectorAll('#dropzone, .open-pdf').forEach((b) => b.addEventListener('click', () => els.fileInput.click()));
 els.open.addEventListener('click', () => {
   if (state.undo.length && !confirmDiscard()) return;
   els.fileInput.click();
@@ -1699,11 +1700,11 @@ function confirmDiscard() {
 ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => {
   if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
   e.preventDefault();
-  els.dropzone.classList.add('drag');
+  if (!els.landing.hidden) els.landing.classList.add('drag');
 }));
 ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => {
   if (ev === 'dragleave' && e.relatedTarget) return;
-  els.dropzone.classList.remove('drag');
+  els.landing.classList.remove('drag');
 }));
 document.addEventListener('drop', (e) => {
   const file = e.dataTransfer?.files?.[0];

@@ -4,17 +4,19 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PDF Editor</title>
-  <meta name="description" content="Upload a PDF, edit it in your browser, and download the result. Nothing is uploaded to a server." />
+  <title>PDFs Lab: free PDF editor in your browser</title>
+  <meta name="description" content="Edit the text already in your PDF, sign, highlight and fix pages for free. Everything happens in your browser, so your file is never uploaded." />
+  <meta name="theme-color" content="#223f9a" />
+  <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fed' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=202611281508" />
+  <link rel="stylesheet" href="css/style.css?v=202611291725" />
 </head>
-<body>
+<body class="is-landing">
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>
-      <span>PDF Editor</span>
-      <span class="version" title="App version">v261128.1508</span>
+      <span>PDFs Lab</span>
+      <span class="version" title="App version">v261129.1725</span>
     </div>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -122,22 +124,63 @@
 
   <main>
     <section class="landing" id="landing">
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a PDF">
-        <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-        <h1>Upload a PDF to edit</h1>
-        <p>Drag &amp; drop a file here, or <span class="link">browse</span></p>
-        <p class="fine">Your file is edited in your browser and never leaves your device.</p>
+      <div class="lp-hero">
+        <div class="lp-wrap">
+          <nav class="lp-nav" aria-label="Main">
+            <a class="lp-logo" href="/" aria-label="PDFs Lab home"><i aria-hidden="true"></i>PDFs Lab</a>
+            <div class="lp-links"><a href="#tools">Tools</a><a href="#privacy">Privacy</a></div>
+          </nav>
+          <div class="lp-intro">
+            <h1>Mark it up. Fix it. Send it.</h1>
+            <p class="lp-lede">A free PDF editor that changes the text already on the page, not just what you add on top. Everything happens in your browser.</p>
+            <button class="lp-cta" id="dropzone" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose a PDF to edit
+            </button>
+            <p class="lp-sub">or drag one onto this page. No account, no upload.</p>
+          </div>
+
+          <div class="lp-desk" aria-hidden="true">
+            <div class="lp-sheet">
+              <h3>Rental agreement</h3>
+              <div class="lp-m">Page 1 of 3</div>
+              <p>This agreement is made on <span class="lp-hl">1 December 2026</span> between the owner and the tenant for the flat at 14 Lake View Road, <span class="lp-strike">Chenai</span><span class="lp-fix">Chennai</span>.</p>
+              <p>The monthly rent of <span class="lp-hl">₹18,000</span> is due on the 5th of each month.</p>
+              <p class="lp-signrow">Tenant signature <span class="lp-dots"><span class="lp-sig">Priya S.</span></span></p>
+            </div>
+            <div class="lp-callout lp-c1">click a word,<br/>fix the typo
+              <svg width="120" height="60" viewBox="0 0 120 60"><path d="M4 8c40 0 80 10 110 44M104 46l10 6 0-12"/></svg></div>
+            <div class="lp-callout lp-c2">highlight<br/>what matters
+              <svg width="110" height="50" viewBox="0 0 110 50"><path d="M106 6C70 6 34 16 6 40M16 42l-10-2 4-9"/></svg></div>
+            <div class="lp-callout lp-c3">sign right<br/>on the line
+              <svg width="200" height="40" viewBox="0 0 200 40"><path d="M196 20C150 22 70 26 6 30M14 36l-8-6 8-5"/></svg></div>
+          </div>
+        </div>
       </div>
-      <ul class="features">
-        <li><b>Edit existing text</b>: font, size and colour are detected automatically</li>
-        <li><b>Add text</b> anywhere, in any colour and size</li>
-        <li><b>Draw lines</b>, solid, dashed or dotted, matching the document's own lines</li>
-        <li><b>Draw or sign</b> with mouse, pen or finger</li>
-        <li><b>Preview</b> the final PDF before you download it</li>
-        <li><b>Highlight</b>, box or <b>white-out</b> content</li>
-        <li><b>Insert images</b> such as a signature or logo</li>
-        <li><b>Rotate or delete</b> pages</li>
-      </ul>
+
+      <div class="lp-more">
+        <div class="lp-wrap">
+          <div class="lp-grid" id="tools">
+            <div><h2><span>Edit existing text</span></h2><p>The original font and size are detected, so changes look like they were always there.</p></div>
+            <div><h2><span>Sign anywhere</span></h2><p>Draw with a mouse, pen or finger, or drop in a photo of your signature.</p></div>
+            <div><h2><span>Match the lines</span></h2><p>Copy a dotted or dashed line from the page and draw new ones exactly like it.</p></div>
+            <div><h2><span>Highlight and white-out</span></h2><p>Mark the important parts or cover anything that shouldn’t be there.</p></div>
+            <div><h2><span>Fix the pages</span></h2><p>Rotate sideways pages and remove the ones you don’t need.</p></div>
+            <div><h2><span>Preview first</span></h2><p>See the exact file you’ll get before you download it.</p></div>
+          </div>
+          <div class="lp-privacy" id="privacy">
+            <div>
+              <h2>Nothing leaves your device</h2>
+              <p>Your PDF is opened and edited inside your browser. We never receive a copy, so private documents stay private.</p>
+            </div>
+            <button class="lp-cta open-pdf" type="button">Choose a PDF to edit</button>
+          </div>
+          <footer class="lp-foot"><span>PDFs Lab</span><span>pdfslab.com</span></footer>
+        </div>
+      </div>
+
+      <div class="lp-drop" aria-hidden="true">
+        <div><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Drop your PDF to open it</div>
+      </div>
     </section>
 
     <div class="edit-hint" id="editHint" hidden>
@@ -221,6 +264,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202611281508"></script>
+  <script type="module" src="js/app.js?v=202611291725"></script>
 </body>
 </html>

@@ -1,4 +1,6 @@
-# PDF Editor
+# PDFs Lab
+
+Live at **https://pdfslab.com**
 
 A web app for editing PDFs in the browser. Upload a PDF, edit it, and download the result. Everything runs on your device, so files are never uploaded to a server.
 
@@ -70,6 +72,7 @@ The server listens on the `PORT` Railway provides, serves only the app's files, 
 - [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) renders the pages.
 - [pdf-lib](https://pdf-lib.js.org/) (MIT) writes the edits into the PDF when you download it.
 - Both libraries are vendored in `vendor/`, so the app works without a CDN.
+- The landing page uses the [Archivo](https://fonts.google.com/specimen/Archivo) and [Caveat](https://fonts.google.com/specimen/Caveat) fonts (SIL Open Font License), self-hosted in `vendor/fonts/`.
 
 Edits are stored in PDF coordinates. They stay in the right place when you zoom or rotate pages, and the downloaded file matches what you see on screen.
 

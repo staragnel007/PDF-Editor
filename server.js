@@ -26,6 +26,7 @@ const TYPES = {
   '.bcmap': 'application/octet-stream',
   '.pfb': 'application/octet-stream',
   '.ttf': 'font/ttf',
+  '.woff2': 'font/woff2',
   '.icc': 'application/octet-stream',
   '.md': 'text/plain; charset=utf-8',
 };
