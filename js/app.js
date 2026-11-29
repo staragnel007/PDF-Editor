@@ -43,7 +43,9 @@ const els = {
   landing: $('landing'), dropzone: $('dropzone'), viewer: $('viewer'),
   toolbar: $('toolbar'), actions: $('actions'),
   fileInput: $('fileInput'), imageInput: $('imageInput'),
-  nudgeGroup: $('nudgeGroup'),
+  nudgeGroup: $('nudgeGroup'), history: $('history'),
+  lineBtn: $('lineBtn'), lineMenu: $('lineMenu'), lmStyles: $('lmStyles'), lmDoc: $('lmDoc'), lmWidth: $('lmWidth'),
+  lmWidthNum: $('lmWidthNum'), lmChips: $('lmChips'), lmColors: $('lmColors'), lmColor: $('lmColor'), lmPreview: $('lmPreview'),
   pop: $('pop'), popTitle: $('popTitle'), popFontCard: $('popFontCard'), popDetected: $('popDetected'),
   popBadge: $('popBadge'), popMapped: $('popMapped'), popText: $('popText'), popFamily: $('popFamily'),
   popBold: $('popBold'), popItalic: $('popItalic'), popSize: $('popSize'), popColor: $('popColor'),
@@ -175,6 +177,7 @@ async function openFile(file) {
     els.viewer.hidden = false;
     buildViewer();
     els.toolbar.hidden = false;
+    els.history.hidden = false;
     els.actions.hidden = false;
     els.tabs.hidden = false;
     Object.assign(preview, { bytes: null, version: -1 });
@@ -595,8 +598,29 @@ function applyPropToSelected(prop) {
 }
 
 // ---------- Tools ----------
+// Which toolbar settings each tool uses; the others are hidden to keep the toolbar simple.
+const TOOL_PROPS = {
+  select: ['color', 'font', 'fontSize', 'strokeWidth'],
+  text: ['color', 'font', 'fontSize'],
+  draw: ['color', 'strokeWidth'],
+  box: ['color', 'strokeWidth'],
+};
+function showToolProps(tool) {
+  const want = new Set(TOOL_PROPS[tool] || []);
+  let any = false;
+  for (const key of ['color', 'font', 'fontSize', 'lineStyle', 'strokeWidth']) {
+    const label = els[key].closest('label');
+    const on = want.has(key);
+    label.hidden = !on;
+    any ||= on;
+  }
+  els.color.closest('.props').hidden = !any;
+}
+
 function setTool(tool) {
   closeTextEditor(false);
+  showToolProps(tool);
+  if (tool !== 'line') closeLineMenu();
   state.tool = tool;
   if (tool !== 'image') state.pendingImage = null;
   document.querySelectorAll('.tool[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
@@ -608,7 +632,6 @@ function setTool(tool) {
     for (const p of state.pages) if (p.renderedKey) loadLines(p);
   }
   if (tool === 'edittext' && els.editHint.hidden) toast('Click text to edit · press & hold to drag it');
-  if (tool === 'line') toast('Drag to draw a line. Click a line in the document to copy its style.');
   for (const p of state.pages) if (p.viewport) drawOverlay(p);
   hideHoverTip();
 }
@@ -837,9 +860,18 @@ function currentLineStyle() {
     const d = state.docLineStyle;
     return { color, width: w, dash: d.dash ? d.dash.map((v) => (v * w) / d.width) : null, phase: 0, cap: d.cap };
   }
-  if (state.lineStyle === 'dashed') return { color, width: w, dash: [Math.max(3, w * 3), Math.max(2, w * 2)], phase: 0, cap: 'butt' };
-  if (state.lineStyle === 'dotted') return { color, width: w, dash: [0, Math.max(2, w * 2)], phase: 0, cap: 'round' };
-  return { color, width: w, dash: null, phase: 0, cap: 'butt' };
+  return { color, width: w, phase: 0, ...lineDash(state.lineStyle, w) };
+}
+
+// Dash pattern (in points) for each built-in line type at width w.
+function lineDash(style, w) {
+  switch (style) {
+    case 'dashed': return { dash: [Math.max(3, w * 3), Math.max(2, w * 2)], cap: 'butt' };
+    case 'dotted': return { dash: [0, Math.max(2, w * 2)], cap: 'round' };
+    case 'longdash': return { dash: [Math.max(8, w * 6), Math.max(4, w * 3)], cap: 'butt' };
+    case 'dashdot': return { dash: [Math.max(6, w * 5), Math.max(2.5, w * 2), 0, Math.max(2.5, w * 2)], cap: 'round' };
+    default: return { dash: null, cap: 'butt' };
+  }
 }
 
 // Copy the style of a line found in the document into the toolbar.
@@ -851,7 +883,66 @@ function pickLineStyle(l) {
   els.lineStyle.value = 'doc';
   els.strokeWidth.value = +l.width.toFixed(2);
   els.color.value = l.color;
+  els.lmDoc.hidden = false;
+  els.lmDoc.querySelector('span').textContent = 'From your PDF: ' + describeLine(l);
+  syncLineMenu();
   toast('Line style copied: ' + describeLine(l) + '. Now drag to draw.');
+}
+
+// ---------- Line dropdown ----------
+function openLineMenu() {
+  syncLineMenu();
+  const m = els.lineMenu;
+  m.hidden = false;
+  const r = els.lineBtn.getBoundingClientRect();
+  m.style.top = r.bottom + 8 + 'px';
+  m.style.left = clamp(r.left, 8, window.innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.setProperty('--caret-x', clamp(r.left + r.width / 2 - m.offsetLeft, 16, m.offsetWidth - 16) + 'px');
+  els.lineBtn.setAttribute('aria-expanded', 'true');
+  m.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+}
+function closeLineMenu() {
+  if (els.lineMenu.hidden) return;
+  els.lineMenu.hidden = true;
+  els.lineBtn.setAttribute('aria-expanded', 'false');
+}
+
+// Reflect the current line settings in the dropdown and draw the previews.
+function syncLineMenu() {
+  const w = clamp(+els.strokeWidth.value || 1, 0.25, 50);
+  const color = els.color.value;
+  els.lmStyles.querySelectorAll('button').forEach((b) => {
+    const on = b.dataset.style === state.lineStyle;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+    const { dash, cap } = b.dataset.style === 'doc' && state.docLineStyle
+      ? { dash: state.docLineStyle.dash && state.docLineStyle.dash.map((v) => (v * 2.5) / state.docLineStyle.width), cap: state.docLineStyle.cap }
+      : lineDash(b.dataset.style, 2.5);
+    styleLine(b.querySelector('line'), 2.5, dash, cap, 'currentColor');
+  });
+  const prev = currentLineStyle();
+  const pw = Math.min(prev.width * 1.6, 18);
+  styleLine(els.lmPreview, pw, prev.dash && prev.dash.map((v) => (v * pw) / prev.width), prev.cap, color);
+  els.lmWidth.value = Math.min(w, 10);
+  els.lmWidthNum.value = +w.toFixed(2);
+  els.lmChips.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.w === w));
+  els.lmColors.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === color.toLowerCase()));
+  els.lmColor.value = color;
+}
+function styleLine(el, width, dash, cap, color) {
+  el.setAttribute('stroke', color);
+  el.setAttribute('stroke-width', width);
+  el.setAttribute('stroke-linecap', cap || 'butt');
+  if (dash && dash.length) el.setAttribute('stroke-dasharray', dash.map((d) => Math.max(d, 0.001)).join(' '));
+  else el.removeAttribute('stroke-dasharray');
+}
+
+// A change made in the dropdown: update the toolbar, the selected line (if any) and the previews.
+function setLineOption(kind, value) {
+  if (kind === 'style') { state.lineStyle = value; els.lineStyle.value = value; applyPropToSelected('lineStyle'); }
+  if (kind === 'width') { els.strokeWidth.value = +clamp(+value || 1, 0.25, 50).toFixed(2); applyPropToSelected('strokeWidth'); }
+  if (kind === 'color') { els.color.value = value; applyPropToSelected('color'); }
+  syncLineMenu();
 }
 
 // Turn the pressed text into a movable item and show it "lifted" with a shadow.
@@ -1673,6 +1764,7 @@ function setMode(mode) {
   els.preview.hidden = !isPreview;
   els.viewer.hidden = isPreview;
   els.toolbar.hidden = isPreview;
+  els.history.hidden = isPreview;
   if (isPreview) { els.editHint.hidden = true; document.documentElement.style.setProperty('--toast-bottom', '24px'); closeTextEditor(false); } else updateEditHint();
   els.tabEdit.classList.toggle('active', !isPreview);
   els.tabPreview.classList.toggle('active', isPreview);
@@ -1715,7 +1807,32 @@ document.addEventListener('drop', (e) => {
   openFile(file);
 });
 
-document.querySelectorAll('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.querySelectorAll('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => {
+  const wasOpen = !els.lineMenu.hidden;
+  setTool(b.dataset.tool);
+  if (b === els.lineBtn && !wasOpen) openLineMenu();
+}));
+els.lmStyles.addEventListener('click', (e) => { const b = e.target.closest('[data-style]'); if (b) setLineOption('style', b.dataset.style); });
+els.lmStyles.addEventListener('keydown', (e) => {
+  if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  const btns = [...els.lmStyles.querySelectorAll('button:not([hidden])')];
+  const i = btns.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+  const next = btns[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length];
+  setLineOption('style', next.dataset.style);
+  next.focus();
+});
+els.lmWidth.addEventListener('input', () => setLineOption('width', els.lmWidth.value));
+els.lmWidthNum.addEventListener('change', () => setLineOption('width', els.lmWidthNum.value));
+els.lmChips.addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) setLineOption('width', b.dataset.w); });
+els.lmColors.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) setLineOption('color', b.dataset.c); });
+els.lmColor.addEventListener('input', () => setLineOption('color', els.lmColor.value));
+els.lineMenu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeLineMenu(); els.lineBtn.focus(); } });
+// Close the dropdown when clicking anywhere else (drawing on the page included).
+document.addEventListener('pointerdown', (e) => {
+  if (!els.lineMenu.hidden && !els.lineMenu.contains(e.target) && !els.lineBtn.contains(e.target)) closeLineMenu();
+}, true);
+window.addEventListener('resize', closeLineMenu);
 els.imageBtn.addEventListener('click', () => els.imageInput.click());
 els.imageInput.addEventListener('change', () => { if (els.imageInput.files[0]) loadImage(els.imageInput.files[0]); els.imageInput.value = ''; });
 
@@ -1726,6 +1843,7 @@ els.strokeWidth.addEventListener('change', () => applyPropToSelected('strokeWidt
 els.lineStyle.addEventListener('change', () => {
   state.lineStyle = els.lineStyle.value;
   applyPropToSelected('lineStyle');
+  syncLineMenu();
 });
 els.tabEdit.addEventListener('click', () => setMode('edit'));
 els.tabPreview.addEventListener('click', showPreview);

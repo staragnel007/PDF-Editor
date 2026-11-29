@@ -105,6 +105,7 @@ svg { stroke-linecap: round; stroke-linejoin: round; }
 #zoomLabel { font-size: 12px; min-width: 42px; text-align: center; color: var(--muted); }
 
 .actions { display: flex; gap: 8px; margin-left: auto; }
+.history { display: flex; }
 .primary, .secondary {
   display: flex; align-items: center; gap: 6px;
   padding: 8px 14px; border-radius: 9px; font-size: 14px; font-weight: 600;
@@ -364,3 +365,40 @@ body.is-landing main { background: #172c6e; }
 .pop-foot .primary:hover { background: var(--teal-dark); }
 .link-btn { border: 0; background: none; color: var(--danger); font-size: 13px; padding: 4px 2px; }
 .link-btn:hover { text-decoration: underline; }
+
+/* ---------- Line tool dropdown ---------- */
+.tool.has-menu .caret { width: 14px; height: 14px; margin-left: -2px; opacity: .7; transition: transform .15s; }
+.tool.has-menu[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.dd {
+  position: fixed; z-index: 47; width: 300px; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+  box-shadow: 0 14px 36px rgba(16, 24, 40, .18), 0 2px 6px rgba(16, 24, 40, .08); animation: popIn .12s ease-out;
+}
+.dd::before { content: ''; position: absolute; top: -7px; left: var(--caret-x, 30px); width: 12px; height: 12px; background: #fff;
+  border-left: 1px solid var(--border); border-top: 1px solid var(--border); transform: translateX(-50%) rotate(45deg); }
+.dd-head { font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 2px 2px 8px; }
+.dd-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.dd-styles { display: flex; flex-direction: column; gap: 2px; }
+.dd-styles button { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 14px; border: 1px solid transparent; background: none;
+  padding: 8px 10px; border-radius: 9px; color: var(--text); font-size: 13.5px; text-align: left; }
+.dd-styles button svg { width: 110px; height: 12px; overflow: visible; color: var(--text); }
+.dd-styles button:hover { background: #f3f5f8; }
+.dd-styles button[aria-checked="true"] { background: var(--teal-soft); border-color: #b6e6db; color: var(--teal-dark); font-weight: 600; }
+.dd-styles button[aria-checked="true"] svg { color: var(--teal-dark); }
+.dd-styles button:focus-visible, .dd-chips button:focus-visible, .dd-colors button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dd-num { display: flex; align-items: center; gap: 3px; border: 1px solid var(--border); border-radius: 7px; padding: 0 7px 0 2px; }
+.dd-num input { width: 46px; border: 0; outline: none; font: inherit; font-size: 13px; color: var(--text); padding: 4px; background: transparent; }
+.dd-num small { font-size: 11px; font-weight: 500; }
+.dd input[type="range"] { width: 100%; accent-color: var(--teal); margin: 2px 0 8px; }
+.dd-chips { display: flex; gap: 6px; }
+.dd-chips button { flex: 1; border: 1px solid var(--border); background: #fff; border-radius: 7px; padding: 5px 0; font-size: 12.5px; color: var(--text); }
+.dd-chips button:hover { background: #f3f5f8; }
+.dd-chips button.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-dark); font-weight: 650; }
+.dd-colors { display: flex; gap: 8px; align-items: center; }
+.dd-colors button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--c); box-shadow: 0 0 0 1px var(--border); padding: 0; }
+.dd-colors button.on { box-shadow: 0 0 0 2px var(--teal); }
+.dd-custom { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--border);
+  background: conic-gradient(#f44336, #ffeb3b, #4caf50, #2196f3, #9c27b0, #f44336); position: relative; cursor: pointer; }
+.dd-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.dd-preview { margin-top: 14px; background: #f7f8fa; border: 1px dashed var(--border); border-radius: 9px; padding: 8px 6px; }
+.dd-preview svg { display: block; width: 100%; height: 28px; overflow: visible; }
+.dd-tip { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }

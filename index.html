@@ -9,14 +9,14 @@
   <meta name="theme-color" content="#223f9a" />
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fed' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=202611291725" />
+  <link rel="stylesheet" href="css/style.css?v=202611291739" />
 </head>
 <body class="is-landing">
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>
       <span>PDFs Lab</span>
-      <span class="version" title="App version">v261129.1725</span>
+      <span class="version" title="App version">v261129.1739</span>
     </div>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -42,8 +42,9 @@
         <button class="tool" data-tool="draw" title="Freehand draw / sign (D)">
           <svg viewBox="0 0 24 24"><path d="M3 17c3-4 5-6 7-6s1 4 3 4 3-5 5-5 2 2 3 3"/></svg><span>Draw</span>
         </button>
-        <button class="tool" data-tool="line" title="Straight line: solid, dashed or dotted (L)">
+        <button class="tool has-menu" data-tool="line" id="lineBtn" title="Straight line: choose solid, dashed or dotted (L)" aria-haspopup="dialog" aria-expanded="false" aria-controls="lineMenu">
           <svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg><span>Line</span>
+          <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
         </button>
         <button class="tool" data-tool="highlight" title="Highlight area (H)">
           <svg viewBox="0 0 24 24"><path d="M4 20h16M7 15l7-7 3 3-7 7H7z"/></svg><span>Highlight</span>
@@ -89,10 +90,12 @@
             <option value="solid">━━ Solid</option>
             <option value="dashed">╍╍ Dashed</option>
             <option value="dotted">┈┈ Dotted</option>
+            <option value="longdash">━ ━ Long dash</option>
+            <option value="dashdot">━·━ Dash-dot</option>
             <option value="doc" id="docStyleOpt" hidden>Document style</option>
           </select>
         </label>
-        <label title="Line width (pt)"><input type="number" id="strokeWidth" min="0.25" max="50" step="0.25" value="2" /><small>pt</small></label>
+        <label title="Thickness (pt)"><input type="number" id="strokeWidth" min="0.25" max="50" step="0.25" value="2" /><small>pt</small></label>
       </div>
 
       <div class="group nudge" id="nudgeGroup" role="group" aria-label="Move selected item" title="Move the selected item 1pt (hold Shift for 10pt). Arrow keys work too.">
@@ -102,16 +105,18 @@
         <button class="icon" data-nudge="0,-1" title="Move up (↑)" disabled><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
         <button class="icon" data-nudge="0,1" title="Move down (↓)" disabled><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
+    </div>
 
-      <div class="group" role="group" aria-label="History and view">
-        <button class="icon" id="undoBtn" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4 7a9 9 0 1 1-1 7"/></svg></button>
-        <button class="icon" id="redoBtn" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="M15 7h5V2M20 7a9 9 0 1 0 1 7"/></svg></button>
-        <button class="icon" id="deleteBtn" title="Delete selected (Del)" disabled><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
-        <span class="sep"></span>
-        <button class="icon" id="zoomOut" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-        <span id="zoomLabel">125%</span>
-        <button class="icon" id="zoomIn" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
-      </div>
+    <div class="history" id="history" hidden>
+        <div class="group" role="group" aria-label="History and view">
+          <button class="icon" id="undoBtn" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4 7a9 9 0 1 1-1 7"/></svg></button>
+          <button class="icon" id="redoBtn" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="M15 7h5V2M20 7a9 9 0 1 0 1 7"/></svg></button>
+          <button class="icon" id="deleteBtn" title="Delete selected (Del)" disabled><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+          <span class="sep"></span>
+          <button class="icon" id="zoomOut" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <span id="zoomLabel">125%</span>
+          <button class="icon" id="zoomIn" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+        </div>
     </div>
 
     <div class="actions" id="actions" hidden>
@@ -215,6 +220,39 @@
   <input type="file" id="imageInput" accept="image/*" hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Line tool dropdown -->
+  <div class="dd" id="lineMenu" role="dialog" aria-label="Line style" hidden>
+    <div class="dd-head">Line type</div>
+    <div class="dd-styles" id="lmStyles" role="radiogroup" aria-label="Line type">
+      <button role="radio" data-style="solid"><svg viewBox="0 0 120 12" preserveAspectRatio="none"><line x1="6" y1="6" x2="114" y2="6"/></svg><span>Solid</span></button>
+      <button role="radio" data-style="dashed"><svg viewBox="0 0 120 12" preserveAspectRatio="none"><line x1="6" y1="6" x2="114" y2="6"/></svg><span>Dashed</span></button>
+      <button role="radio" data-style="dotted"><svg viewBox="0 0 120 12" preserveAspectRatio="none"><line x1="6" y1="6" x2="114" y2="6"/></svg><span>Dotted</span></button>
+      <button role="radio" data-style="longdash"><svg viewBox="0 0 120 12" preserveAspectRatio="none"><line x1="6" y1="6" x2="114" y2="6"/></svg><span>Long dash</span></button>
+      <button role="radio" data-style="dashdot"><svg viewBox="0 0 120 12" preserveAspectRatio="none"><line x1="6" y1="6" x2="114" y2="6"/></svg><span>Dash-dot</span></button>
+      <button role="radio" data-style="doc" id="lmDoc" hidden><svg viewBox="0 0 120 12" preserveAspectRatio="none"><line x1="6" y1="6" x2="114" y2="6"/></svg><span>From your PDF</span></button>
+    </div>
+
+    <div class="dd-head dd-row"><label for="lmWidth">Thickness</label><span class="dd-num"><input type="number" id="lmWidthNum" min="0.25" max="20" step="0.25" aria-label="Thickness in points" /><small>pt</small></span></div>
+    <input type="range" id="lmWidth" min="0.25" max="10" step="0.25" />
+    <div class="dd-chips" id="lmChips">
+      <button data-w="0.5">0.5</button><button data-w="1">1</button><button data-w="2">2</button><button data-w="3">3</button><button data-w="5">5</button><button data-w="8">8</button>
+    </div>
+
+    <div class="dd-head">Colour</div>
+    <div class="dd-colors" id="lmColors">
+      <button data-c="#000000" style="--c:#000000" title="Black"></button>
+      <button data-c="#1f3d8f" style="--c:#1f3d8f" title="Navy"></button>
+      <button data-c="#1f5fd1" style="--c:#1f5fd1" title="Blue"></button>
+      <button data-c="#d32f2f" style="--c:#d32f2f" title="Red"></button>
+      <button data-c="#14a38b" style="--c:#14a38b" title="Green"></button>
+      <button data-c="#667085" style="--c:#667085" title="Grey"></button>
+      <label class="dd-custom" title="Custom colour"><input type="color" id="lmColor" /></label>
+    </div>
+
+    <div class="dd-preview" aria-hidden="true"><svg viewBox="0 0 280 28" preserveAspectRatio="none"><line id="lmPreview" x1="14" y1="14" x2="266" y2="14"/></svg></div>
+    <p class="dd-tip">Drag on the page to draw. Click a line already in your PDF to copy its style.</p>
+  </div>
+
   <!-- Hover label over editable text -->
   <div class="hover-tip" id="hoverTip" hidden>
     <span id="tipFont"></span>
@@ -264,6 +302,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202611291725"></script>
+  <script type="module" src="js/app.js?v=202611291739"></script>
 </body>
 </html>
