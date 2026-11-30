@@ -27,8 +27,12 @@ const STARTED = Date.now();
 // Static files
 // ---------------------------------------------------------------------------
 
+// Task pages such as /edit-pdf-text/ (built by scripts/build-pages.js).
+const TASK_PAGES = require('./pages/pages.js').map((p) => p.slug);
+
 // Only these folders/files are served, so server.js, package.json, data/, .git etc. stay private.
-const PUBLIC = ['index.html', 'robots.txt', 'sitemap.xml', 'css/', 'js/', 'vendor/', 'admin/', 'assets/'];
+const PUBLIC = ['index.html', 'robots.txt', 'sitemap.xml', 'css/', 'js/', 'vendor/', 'admin/', 'assets/',
+  ...TASK_PAGES.map((slug) => slug + '/')];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -68,6 +72,12 @@ function sendJson(res, status, data, headers = {}) {
 function serveStatic(req, res, urlPath) {
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
   if (urlPath === '/admin' || urlPath === '/admin/') urlPath = '/admin/index.html';
+  const task = urlPath.replace(/^\/|\/$/g, '');
+  if (TASK_PAGES.includes(task)) {
+    // One address per page: /edit-pdf-text redirects to /edit-pdf-text/
+    if (!urlPath.endsWith('/')) return send(res, 301, '', { Location: `/${task}/` });
+    urlPath = `/${task}/index.html`;
+  }
 
   const rel = path.normalize(urlPath).replace(/^([/\\])+/, '');
   const relUrl = rel.split(path.sep).join('/');

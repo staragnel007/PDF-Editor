@@ -61,6 +61,13 @@ The repo includes a tiny dependency-free Node server (`server.js`) and a `packag
 
 The server listens on the `PORT` Railway provides, serves only the app's files, gzips text files, and makes sure visitors always load the latest version after a deploy. Locally: `npm start`, then open http://localhost:3000.
 
+### Task pages
+
+Pages like `/edit-pdf-text/` and `/sign-pdf/` help people find the site from search. Each one is generated from `index.html`, so it includes the full editor, and it opens with its own tool already selected. To change them:
+
+1. Edit the content in `pages/pages.js`, or the shared design in `index.html`.
+2. Run `npm run build:pages`. This rebuilds the pages, adds their links to the home page and updates `sitemap.xml`.
+
 ### Founders admin page
 
 Visit `/admin` and sign in with the password set in the `ADMIN_PASSWORD` variable on Railway. If that variable isn't set, the admin page stays switched off. The dashboard shows:

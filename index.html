@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- page:head -->
   <title>PDFs Lab: Free Online PDF Editor, Edit PDF Text in Your Browser</title>
   <meta name="description" content="Edit the text already in your PDF, sign, highlight and fix pages for free. Everything happens in your browser, so your file is never uploaded." />
   <meta name="theme-color" content="#223f9a" />
@@ -49,16 +50,17 @@
   ]
 }
   </script>
+  <!-- /page:head -->
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f6fed' d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=202611291804" />
+  <link rel="stylesheet" href="css/style.css?v=202611302032" />
 </head>
 <body class="is-landing">
   <header class="topbar">
     <a class="brand" id="brandLink" href="/" title="Back to the PDFs Lab home page">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>
       <span>PDFs Lab</span>
-      <span class="version" title="App version">v261129.1804</span>
+      <span class="version" title="App version">v261130.2032</span>
     </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -179,8 +181,10 @@
             <div class="lp-links"><a href="#tools">Tools</a><a href="#privacy">Privacy</a></div>
           </nav>
           <div class="lp-intro">
+            <!-- page:intro -->
             <h1>Mark it up. Fix it. Send it.</h1>
             <p class="lp-lede">A free PDF editor that changes the text already on the page, not just what you add on top. Everything happens in your browser.</p>
+            <!-- /page:intro -->
             <button class="lp-cta" id="dropzone" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose a PDF to edit
             </button>
@@ -191,6 +195,7 @@
           </div>
 
           <div class="lp-desk" aria-hidden="true">
+            <!-- page:sheet -->
             <div class="lp-sheet">
               <h3>Rental agreement</h3>
               <div class="lp-m">Page 1 of 3</div>
@@ -204,12 +209,25 @@
               <svg width="110" height="50" viewBox="0 0 110 50"><path d="M106 6C70 6 34 16 6 40M16 42l-10-2 4-9"/></svg></div>
             <div class="lp-callout lp-c3">sign right<br/>on the line
               <svg width="200" height="40" viewBox="0 0 200 40"><path d="M196 20C150 22 70 26 6 30M14 36l-8-6 8-5"/></svg></div>
+            <!-- /page:sheet -->
           </div>
         </div>
       </div>
 
       <div class="lp-more">
         <div class="lp-wrap">
+          <!-- page:content -->
+          <section class="tp tp-first" aria-labelledby="tp-popular">
+            <h2 class="tp-h" id="tp-popular">Popular tasks</h2>
+            <ul class="tp-cards">
+              <li><a href="/edit-pdf-text/"><b>Edit PDF text</b><span>Change words already in a PDF, in the original font and size.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+              <li><a href="/sign-pdf/"><b>Sign a PDF</b><span>Draw your signature with a finger or mouse, or add a photo of it.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+              <li><a href="/white-out-pdf/"><b>White out a PDF</b><span>Cover text or marks with a white box, then type over it.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+              <li><a href="/add-line-to-pdf/"><b>Add lines to a PDF</b><span>Draw solid, dashed or dotted lines that match the page.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+              <li><a href="/highlight-pdf/"><b>Highlight a PDF</b><span>Mark the important parts in yellow, like a real highlighter.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+            </ul>
+          </section>
+          <!-- /page:content -->
           <div class="lp-grid" id="tools">
             <div><h2><span>Edit existing text</span></h2><p>The original font and size are detected, so changes look like they were always there.</p></div>
             <div><h2><span>Sign anywhere</span></h2><p>Draw with a mouse, pen or finger, or drop in a photo of your signature.</p></div>
@@ -225,6 +243,15 @@
             </div>
             <button class="lp-cta open-pdf" type="button">Choose a PDF to edit</button>
           </div>
+          <!-- page:footlinks -->
+          <nav class="lp-tasks" aria-label="PDF tools">
+            <a href="/edit-pdf-text/">Edit PDF text</a>
+            <a href="/sign-pdf/">Sign a PDF</a>
+            <a href="/white-out-pdf/">White out a PDF</a>
+            <a href="/add-line-to-pdf/">Add lines to a PDF</a>
+            <a href="/highlight-pdf/">Highlight a PDF</a>
+          </nav>
+          <!-- /page:footlinks -->
           <footer class="lp-foot"><span>PDFs Lab</span><button class="lp-link open-feedback" type="button">Send feedback</button><span>pdfslab.com</span></footer>
         </div>
       </div>
@@ -365,6 +392,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202611291804"></script>
+  <script type="module" src="js/app.js?v=202611302032"></script>
 </body>
 </html>

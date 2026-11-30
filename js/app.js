@@ -220,7 +220,8 @@ async function openFile(file) {
     toolsUsed.clear();
     track('open');
     showEditor(true);
-    setTool('select');
+    // Task pages (e.g. /sign-pdf/) open the editor with their tool ready.
+    setTool(document.body.dataset.startTool || 'select');
     updateButtons();
     // Give the browser's Back button somewhere to go: Back returns to the landing page.
     if (history.state?.view) history.replaceState({ view: 'editor' }, '');
