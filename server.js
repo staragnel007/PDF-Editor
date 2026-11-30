@@ -28,7 +28,7 @@ const STARTED = Date.now();
 // ---------------------------------------------------------------------------
 
 // Only these folders/files are served, so server.js, package.json, data/, .git etc. stay private.
-const PUBLIC = ['index.html', 'robots.txt', 'css/', 'js/', 'vendor/', 'admin/'];
+const PUBLIC = ['index.html', 'robots.txt', 'sitemap.xml', 'css/', 'js/', 'vendor/', 'admin/', 'assets/'];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -37,6 +37,7 @@ const TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -47,7 +48,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.icc': 'application/octet-stream',
 };
-const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.txt']);
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.txt', '.xml']);
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -87,7 +88,7 @@ function serveStatic(req, res, urlPath) {
       ETag: etag,
       // The page and app code always revalidate so visitors get updates right away;
       // the bundled libraries rarely change and can be cached for a day.
-      'Cache-Control': relUrl.startsWith('vendor') ? 'public, max-age=86400' : 'no-cache',
+      'Cache-Control': relUrl.startsWith('vendor') || relUrl.startsWith('assets') ? 'public, max-age=86400' : 'no-cache',
     };
     if (isAdmin) { headers['X-Robots-Tag'] = 'noindex, nofollow'; headers['Cache-Control'] = 'no-store'; }
     if (!isAdmin && req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
