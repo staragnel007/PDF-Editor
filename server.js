@@ -31,7 +31,7 @@ const STARTED = Date.now();
 const TASK_PAGES = require('./pages/pages.js').map((p) => p.slug);
 
 // Only these folders/files are served, so server.js, package.json, data/, .git etc. stay private.
-const PUBLIC = ['index.html', 'robots.txt', 'sitemap.xml', 'css/', 'js/', 'vendor/', 'admin/', 'assets/',
+const PUBLIC = ['index.html', 'favicon.ico', 'robots.txt', 'sitemap.xml', 'css/', 'js/', 'vendor/', 'admin/', 'assets/',
   ...TASK_PAGES.map((slug) => slug + '/')];
 
 const TYPES = {

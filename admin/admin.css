@@ -14,6 +14,7 @@ button { font: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
 
 .logo { display: inline-flex; align-items: center; gap: 9px; font-stretch: 125%; font-weight: 800; font-size: 18px; color: inherit; text-decoration: none; }
+.logo img { flex: none; }
 .logo i { width: 21px; height: 26px; background: #fff; border-radius: 2px 8px 2px 2px; position: relative; flex: none; }
 .logo i::after { content: ''; position: absolute; left: 3px; right: 3px; top: 10px; height: 6px; background: var(--hl); }
 
