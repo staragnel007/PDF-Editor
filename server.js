@@ -409,6 +409,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (urlPath === '/health') return send(res, 200, 'ok', { 'Cache-Control': 'no-store' });
+
+  // One address for the whole site: www.pdfslab.com/... -> pdfslab.com/... (permanent).
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+  if (host.startsWith('www.')) {
+    return send(res, 301, '', { Location: `https://${host.slice(4)}${req.url}`, 'Cache-Control': 'public, max-age=3600' });
+  }
   if (urlPath.startsWith('/api/')) {
     try { return await handleApi(req, res, urlPath); } catch (err) { console.error(err); return sendJson(res, 500, { error: 'Server error' }); }
   }
