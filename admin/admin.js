@@ -67,6 +67,7 @@ function showLogin(message = '') {
   $('login').hidden = false;
   $('loginError').textContent = message;
   $('password').value = '';
+  setPasswordVisible(false);
   $('password').focus();
 }
 $('loginForm').addEventListener('submit', async (e) => {
@@ -89,6 +90,22 @@ $('loginForm').addEventListener('submit', async (e) => {
     btn.textContent = 'Sign in';
   }
 });
+// Eye button: show or hide the password while typing.
+function setPasswordVisible(show) {
+  $('password').type = show ? 'text' : 'password';
+  const eye = $('pwEye');
+  eye.setAttribute('aria-pressed', String(show));
+  eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  eye.title = show ? 'Hide password' : 'Show password';
+}
+$('pwEye').addEventListener('click', () => {
+  const input = $('password');
+  const pos = input.selectionStart;
+  setPasswordVisible(input.type === 'password');
+  input.focus();
+  try { input.setSelectionRange(pos, pos); } catch { /* not all browsers allow this */ }
+});
+
 $('logout').addEventListener('click', async () => {
   await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
   showLogin();
