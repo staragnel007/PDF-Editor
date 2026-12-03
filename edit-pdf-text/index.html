@@ -105,14 +105,14 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=202612031918" />
+  <link rel="stylesheet" href="/css/style.css?v=202612031940" />
 </head>
 <body class="is-landing" data-start-tool="edittext">
   <header class="topbar">
     <a class="brand" id="brandLink" href="/" title="Back to the PDFsLab home page">
       <img src="/assets/logo.svg" alt="" width="28" height="28" />
       <span>PDFsLab</span>
-      <span class="version" title="App version">v261203.1918</span>
+      <span class="version" title="App version">v261203.1940</span>
     </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -444,7 +444,16 @@
       <span class="fc-lang" id="popLang" hidden></span>
       <div class="fc-warn" id="popWarn" hidden></div>
     </div>
-    <textarea id="popText" class="text-editor" rows="1" spellcheck="false"></textarea>
+    <textarea id="popText" class="text-editor" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="tl-cands" id="popCands" role="listbox" aria-label="Suggestions" hidden></div>
+    <div class="tl-bar">
+      <label class="tl-lang" title="Type a language using English letters">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 10h1.5M9.5 10H11M13 10h1.5M16.5 10H18M7.5 14h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span class="sr-only">Typing language</span>
+        <select id="popTlLang"></select>
+      </label>
+      <span class="tl-hint" id="popTlHint"></span>
+    </div>
     <div class="pop-style">
       <select id="popFamily" title="Font">
         <option value="Helvetica">Helvetica / Arial</option>
@@ -470,6 +479,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="/js/app.js?v=202612031918"></script>
+  <script type="module" src="/js/app.js?v=202612031940"></script>
 </body>
 </html>

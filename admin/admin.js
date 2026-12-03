@@ -9,7 +9,7 @@ const SERIES = [
   { key: 'download', name: 'Downloads', color: 'var(--s3)' },
 ];
 const TOOL_NAMES = {
-  edittext: 'Edit text', text: 'Add text', draw: 'Draw / sign', line: 'Line', highlight: 'Highlight',
+  edittext: 'Edit text', indictype: 'Indian-language typing', text: 'Add text', draw: 'Draw / sign', line: 'Line', highlight: 'Highlight',
   whiteout: 'White-out', box: 'Box', image: 'Image', rotate: 'Rotate page', deletepage: 'Delete page',
 };
 const SVG = 'http://www.w3.org/2000/svg';

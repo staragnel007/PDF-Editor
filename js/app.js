@@ -9,6 +9,7 @@
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import * as indic from './indic.js';
 import { applyActualText } from './actualtext.js';
+import * as translit from './translit.js';
 
 const VENDOR = new URL('../vendor/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = VENDOR + 'pdf.worker.min.mjs';
@@ -52,7 +53,7 @@ const els = {
   pop: $('pop'), popTitle: $('popTitle'), popFontCard: $('popFontCard'), popDetected: $('popDetected'),
   popBadge: $('popBadge'), popMapped: $('popMapped'), popText: $('popText'), popFamily: $('popFamily'),
   popBold: $('popBold'), popItalic: $('popItalic'), popSize: $('popSize'), popColor: $('popColor'),
-  popLang: $('popLang'), popWarn: $('popWarn'), popRemove: $('popRemove'), popCancel: $('popCancel'), popApply: $('popApply'), popClose: $('popClose'),
+  popLang: $('popLang'), popWarn: $('popWarn'), popCands: $('popCands'), popTlLang: $('popTlLang'), popTlHint: $('popTlHint'), popRemove: $('popRemove'), popCancel: $('popCancel'), popApply: $('popApply'), popClose: $('popClose'),
   tip: $('hoverTip'), tipFont: $('tipFont'), editHint: $('editHint'), editHintClose: $('editHintClose'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
   preview: $('preview'), previewPages: $('previewPages'), previewInfo: $('previewInfo'),
   tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
@@ -204,7 +205,7 @@ async function openFile(file) {
     state.pdf?.loadingTask?.destroy();
     for (const img of state.images.values()) URL.revokeObjectURL(img.url);
     Object.assign(state, {
-      fileName: file.name, bytes, pdf, pages: [], images: new Map(),
+      fileName: file.name, bytes, pdf, pages: [], images: new Map(), typeLang: undefined,
       selected: null, pendingImage: null, undo: [], redo: [],
     });
 
@@ -1079,6 +1080,7 @@ function openTextEditor(p, x, y, target, preset = null) {
   textEditor = { p, draft, target, mode, startText: draft.text };
   if (target) state.selected = null;
   fillPopover();
+  setupTyping(p, draft);
   syncPropsFrom(draft);
   drawOverlay(p);
   els.pop.hidden = false;
@@ -1191,6 +1193,8 @@ function onDraftChange() {
 
 function closeTextEditor(cancel) {
   if (!textEditor) return;
+  if (!cancel && typing.cands.length) commitWord(typing.cands[0]); // Apply takes the suggested word
+  typing.cands = [];
   const { p, draft, target } = textEditor;
   textEditor = null;
   els.pop.hidden = true;
@@ -2105,8 +2109,160 @@ els.undo.addEventListener('click', undo);
 els.redo.addEventListener('click', redo);
 els.del.addEventListener('click', deleteSelected);
 
+// ---------- Typing Indian languages with English letters ----------
+// The language is picked from the PDF (most common Indian script on the page or document);
+// people can change it, and it is remembered for the document.
+const TL_KEY = 'pdfslab.typeLang';
+const typing = { lang: null, cands: [], word: null, skip: null };
+const SCRIPT_LANG = { deva: 'deva', beng: 'beng', guru: 'guru', gujr: 'gujr', orya: 'orya', taml: 'taml', telu: 'telu', knda: 'knda', mlym: 'mlym' };
+
+(function buildLangSelect() {
+  els.popTlLang.append(new Option('English', ''));
+  for (const [k, l] of Object.entries(translit.LANGS)) els.popTlLang.append(new Option(`${l.native} ${l.name}`, k));
+})();
+
+function documentScript(p) {
+  const count = {};
+  const add = (pg, w) => { for (const l of pg.lines || []) if (l.script) count[l.script] = (count[l.script] || 0) + w; };
+  add(p, 3); // the current page counts most
+  for (const q of state.pages) if (q !== p) add(q, 1);
+  return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
+}
+
+function setupTyping(p, draft) {
+  typing.cands = []; typing.skip = null;
+  let lang;
+  if (state.typeLang !== undefined) lang = state.typeLang; // chosen for this document
+  else {
+    const fromText = indic.detectScript(draft.text);
+    const fromDoc = documentScript(p);
+    const hasText = state.pages.some((q) => q.lines?.length);
+    let saved = null;
+    try { saved = localStorage.getItem(TL_KEY); } catch { /* storage off */ }
+    // A picture-only PDF has no text to detect, so use the last language chosen.
+    // Editing an English line keeps English typing.
+    const english = !fromText && /[A-Za-z]/.test(draft.text);
+    lang = english ? null : SCRIPT_LANG[fromText || fromDoc] || (!hasText && translit.LANGS[saved] ? saved : null);
+  }
+  if (!p.lines && !p.linesLoading && state.typeLang === undefined) {
+    loadLines(p).then(() => { if (textEditor?.p === p && !els.popText.value.trim()) setupTyping(p, textEditor.draft); });
+  }
+  setTypingLang(lang || null);
+}
+
+function setTypingLang(lang) {
+  typing.lang = lang;
+  els.popTlLang.value = lang || '';
+  const l = translit.LANGS[lang];
+  if (l) {
+    const ex = l.example.split(' ').map((w) => translit.suggest(w, lang)[0]).join(' ');
+    els.popTlHint.textContent = `${l.example} → ${ex}`;
+    els.popTlHint.title = `Type ${l.name} with English letters, e.g. ${l.example} → ${ex}. Space accepts the first suggestion.`;
+    const sc = translit.scriptOfLang(lang);
+    indic.loadScreenFont(sc, false);
+    indic.prepare([sc]).catch(() => {});
+  } else {
+    els.popTlHint.textContent = 'Pick a language to type it in English letters';
+    els.popTlHint.title = '';
+  }
+  updateSuggestions();
+}
+
+els.popTlLang.addEventListener('change', () => {
+  const lang = els.popTlLang.value || null;
+  state.typeLang = lang;
+  try { if (lang) localStorage.setItem(TL_KEY, lang); } catch { /* storage off */ }
+  setTypingLang(lang);
+  els.popText.focus();
+});
+
+// The English-letter word just before the cursor, if any.
+function wordBeforeCaret(end = els.popText.selectionStart) {
+  const ta = els.popText;
+  if (ta.selectionStart !== ta.selectionEnd) return null;
+  const m = ta.value.slice(0, end).match(/[A-Za-z]+$/);
+  return m ? { start: end - m[0].length, end, word: m[0] } : null;
+}
+
+function updateSuggestions() {
+  const w = typing.lang && wordBeforeCaret();
+  typing.word = w;
+  typing.cands = w && !(typing.skip && typing.skip.start === w.start && w.word.startsWith(typing.skip.word))
+    ? translit.suggest(w.word, typing.lang) : [];
+  const box = els.popCands;
+  box.replaceChildren();
+  box.hidden = !typing.cands.length;
+  // Show the first suggestion on the page while typing.
+  if (textEditor) {
+    const v = els.popText.value;
+    const shown = typing.cands.length ? v.slice(0, w.start) + typing.cands[0] + v.slice(w.end) : v;
+    if (shown !== textEditor.draft.text) { textEditor.draft.text = shown; onDraftChange(); }
+  }
+  if (!typing.cands.length) { if (textEditor) positionPopover(); return; }
+  typing.cands.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = i ? '' : 'first';
+    b.title = i ? `Press ${i + 1}` : 'Press Space or Enter';
+    b.append(c);
+    const k = document.createElement('kbd'); k.textContent = i + 1; b.append(k);
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => commitWord(c));
+    box.append(b);
+  });
+  const en = document.createElement('button');
+  en.type = 'button'; en.className = 'en'; en.textContent = `${w.word} (English)`; en.title = 'Keep it in English (Esc)';
+  en.addEventListener('mousedown', (e) => e.preventDefault());
+  en.addEventListener('click', keepEnglish);
+  box.append(en);
+  positionPopover();
+}
+
+function replaceRange(start, end, text) {
+  const ta = els.popText;
+  ta.setRangeText(text, start, end, 'end');
+}
+
+// Space, punctuation or a digit after a word turns it into the chosen script.
+function commitBeforeBoundary() {
+  const ta = els.popText;
+  const w = wordBeforeCaret(ta.selectionStart - 1);
+  if (!w || (typing.skip && typing.skip.start === w.start)) { typing.skip = null; return; }
+  const best = translit.suggest(w.word, typing.lang)[0];
+  if (!best) return;
+  trackTool('indictype');
+  const caret = ta.selectionStart;
+  replaceRange(w.start, w.end, best);
+  const pos = caret - w.word.length + best.length;
+  ta.setSelectionRange(pos, pos);
+}
+
+function commitWord(text) {
+  const w = typing.word;
+  if (!w) return;
+  replaceRange(w.start, w.end, text);
+  trackTool('indictype');
+  typing.skip = null;
+  syncDraftText();
+  updateSuggestions();
+  els.popText.focus();
+}
+
+function keepEnglish() {
+  if (typing.word) typing.skip = { start: typing.word.start, word: typing.word.word };
+  updateSuggestions();
+  els.popText.focus();
+}
+els.popText.addEventListener('click', updateSuggestions);
+els.popText.addEventListener('keyup', (e) => { if (/^Arrow|Home|End/.test(e.key)) updateSuggestions(); });
+
 // Popup editor controls
-els.popText.addEventListener('input', () => {
+els.popText.addEventListener('input', (e) => {
+  if (!textEditor) return;
+  if (typing.lang && e.data && /[^A-Za-z]$/.test(e.data)) commitBeforeBoundary();
+  syncDraftText();
+  updateSuggestions();
+});
+function syncDraftText() {
   const d = textEditor.draft;
   const before = indic.fontScript(d.text);
   d.text = els.popText.value;
@@ -2116,9 +2272,16 @@ els.popText.addEventListener('input', () => {
   }
   if (key || before) updateMapping();
   onDraftChange();
-});
+}
 els.popText.addEventListener('keydown', (e) => {
   e.stopPropagation();
+  if (typing.cands.length && !e.isComposing) {
+    const n = /^[1-9]$/.test(e.key) ? +e.key : 0;
+    if (e.key === 'Enter' || e.key === 'Tab' || (n && n <= typing.cands.length)) {
+      e.preventDefault(); commitWord(typing.cands[n ? n - 1 : 0]); return;
+    }
+    if (e.key === 'Escape') { e.preventDefault(); keepEnglish(); return; }
+  }
   if (e.key === 'Escape') { e.preventDefault(); closeTextEditor(true); }
   else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); closeTextEditor(false); } // Shift+Enter = new line
 });
