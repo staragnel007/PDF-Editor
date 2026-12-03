@@ -1109,7 +1109,7 @@ function fillPopover() {
 
   const warn = !draft.lossy ? ''
     : indic.LEGACY_FONT.test(draft.detectedName || '')
-      ? `This PDF uses ${draft.detectedName}, an older Hindi typing font. Its letters can’t be read back from the PDF, so please type the line again in Hindi (Unicode).`
+      ? `This PDF uses ${draft.detectedName}, an older typing font. Its letters can’t be read back from the PDF, so please type the line again (your keyboard or English letters both work).`
       : 'Some letters in this line couldn’t be read from the PDF. Please check the text below before you apply.';
   els.popWarn.textContent = warn;
   els.popWarn.hidden = !warn;
@@ -2197,7 +2197,9 @@ function setupTyping(p, draft) {
     // A picture-only PDF has no text to detect, so use the last language chosen.
     // Editing an English line keeps English typing.
     const english = !fromText && /[A-Za-z]/.test(draft.text);
-    lang = english ? null : SCRIPT_LANG[fromText || fromDoc] || (!hasText && translit.LANGS[saved] ? saved : null);
+    // Language pages (e.g. /edit-tamil-pdf/) preset their language when the PDF doesn't say.
+    const pageLang = translit.LANGS[document.body.dataset.typeLang] ? document.body.dataset.typeLang : null;
+    lang = english ? null : SCRIPT_LANG[fromText || fromDoc] || pageLang || (!hasText && translit.LANGS[saved] ? saved : null);
   }
   if (!p.lines && !p.linesLoading && state.typeLang === undefined) {
     loadLines(p).then(() => { if (textEditor?.p === p && !els.popText.value.trim()) setupTyping(p, textEditor.draft); });

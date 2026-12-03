@@ -188,6 +188,39 @@ body.is-landing main { background: #172c6e; }
 .lp-grid h2 { font-stretch: 112%; font-size: 21px; margin: 0 0 8px; font-weight: 750; }
 .lp-grid h2 span { background: linear-gradient(transparent 60%, rgba(255, 226, 52, .55) 60%); }
 .lp-grid p { margin: 0; font-size: 16px; line-height: 1.55; color: #c3cdee; }
+@media (max-width: 520px) { .lp-links a[href="#tools"], .lp-links a[href="#privacy"] { display: none; } }
+/* Indian languages */
+.lp-indic { margin-top: 84px; border-top: 1px solid rgba(255, 255, 255, .18); padding-top: 44px; scroll-margin-top: 30px; }
+.lp-indic-top { display: grid; grid-template-columns: 1.25fr 1fr; gap: 40px; align-items: center; }
+.lp-indic h2 { font-stretch: 120%; font-weight: 820; font-size: clamp(30px, 3.4vw, 40px); letter-spacing: -.02em; margin: 0; line-height: 1.02; }
+.lp-indic-top p { margin: 12px 0 0; color: #c3cdee; font-size: 17px; max-width: 34em; line-height: 1.5; }
+.lp-type { display: grid; gap: 12px; justify-self: end; }
+.lp-type div { display: grid; grid-template-columns: 132px 22px auto; align-items: center; gap: 12px; }
+.lp-type kbd { font: 600 15px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--ink); background: #fff; border-radius: 8px; padding: 9px 12px;
+  box-shadow: 0 3px 0 #9aa8d6; justify-self: end; }
+.lp-type svg { width: 22px; height: 22px; fill: none; stroke: var(--hl); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.lp-type span { font-family: 'Nirmala UI', 'Noto Sans Tamil', 'Noto Sans Devanagari', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 26px; font-weight: 700; color: #fff; }
+.lp-indic-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 48px; margin-top: 40px; }
+.lp-indic-points h3 { font-stretch: 112%; font-size: 19px; margin: 0 0 8px; font-weight: 750; }
+.lp-indic-points h3 span { background: linear-gradient(transparent 60%, rgba(255, 226, 52, .55) 60%); }
+.lp-indic-points p { margin: 0; font-size: 15.5px; line-height: 1.55; color: #c3cdee; }
+.lp-langs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; }
+.lp-langs a { display: inline-flex; align-items: baseline; gap: 8px; padding: 9px 15px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(255, 255, 255, .06); color: #fff; font-size: 14.5px; }
+.lp-langs a b { font-family: 'Nirmala UI', 'Noto Sans', system-ui, sans-serif; font-size: 17px; font-weight: 700; }
+.lp-langs a span { color: #aebce8; }
+.lp-langs a:hover { border-color: rgba(255, 226, 52, .7); background: rgba(255, 255, 255, .11); }
+.lp-langs a[aria-current] { border-color: var(--hl); background: rgba(255, 226, 52, .14); }
+.lp-native { font-family: 'Nirmala UI', 'Noto Sans', system-ui, sans-serif; font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; color: var(--hl); margin: 16px 0 0; }
+.lp-sheet-indic, .lp-sheet-indic h3, .lp-sheet-indic .lp-m { font-family: 'Nirmala UI', 'Noto Sans', Arial, sans-serif; }
+.lp-sheet-indic p { font-size: 17px; }
+.lp-sheet-indic .lp-fix, .lp-sheet-indic .lp-sig { font-family: 'Nirmala UI', 'Noto Sans', system-ui, sans-serif; font-weight: 600; font-size: 22px; }
+.lp-sheet-indic .lp-sig { font-size: 26px; }
+@media (max-width: 900px) {
+  .lp-indic-top { grid-template-columns: 1fr; }
+  .lp-type { justify-self: start; }
+  .lp-indic-points { grid-template-columns: 1fr; gap: 24px; }
+}
 .lp-privacy { margin-top: 80px; display: flex; align-items: center; justify-content: space-between; gap: 30px; border-top: 1px solid rgba(255, 255, 255, .18); padding-top: 40px; scroll-margin-top: 30px; }
 .lp-privacy h2 { font-stretch: 120%; font-weight: 820; font-size: clamp(30px, 3.4vw, 40px); letter-spacing: -.02em; margin: 0; line-height: 1; }
 .lp-privacy p { margin: 10px 0 0; color: #c3cdee; font-size: 17px; max-width: 36em; line-height: 1.5; }

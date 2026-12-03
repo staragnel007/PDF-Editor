@@ -13,6 +13,10 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SITE = 'https://pdfslab.com';
 const pages = require('../pages/pages.js');
+const tasks = pages.filter((p) => p.group !== 'lang');
+const langs = pages.filter((p) => p.group === 'lang');
+// Language codes for the native-script text on each language page.
+const LANG_CODE = { taml: 'ta', deva: 'hi', telu: 'te', knda: 'kn', mlym: 'ml', mr: 'mr', beng: 'bn', gujr: 'gu', guru: 'pa', orya: 'or' };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const jsonLd = (obj) => `  <script type="application/ld+json">\n${JSON.stringify(obj, null, 2).replace(/</g, '\\u003c')}\n  </script>`;
@@ -29,22 +33,32 @@ const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 
 // Links to every task page, shown above the footer on all pages.
 const footLinks = `
           <nav class="lp-tasks" aria-label="PDF tools">
-            ${pages.map((p) => `<a href="/${p.slug}/">${esc(p.nav)}</a>`).join('\n            ')}
+            ${tasks.map((p) => `<a href="/${p.slug}/">${esc(p.nav)}</a>`).join('\n            ')}
+          </nav>
+          <nav class="lp-tasks lp-tasks-langs" aria-label="Edit PDFs by language">
+            ${langs.map((p) => `<a href="/${p.slug}/">${esc(p.nav)}</a>`).join('\n            ')}
           </nav>
           `;
+
+// Language chips in the "Edit PDFs in your language" section.
+const langChips = (current) => `
+            <nav class="lp-langs" aria-label="Edit PDFs by language">
+              ${langs.map((p) => `<a href="/${p.slug}/"${p === current ? ' aria-current="page"' : ''}><b lang="${LANG_CODE[p.typeLang]}">${esc(p.native)}</b><span>${esc(p.nav.replace(/^Edit | PDF$/g, ''))}</span></a>`).join('\n              ')}
+            </nav>
+            `;
 
 // "Popular tasks" block for the home page.
 const homeContent = `
           <section class="tp tp-first" aria-labelledby="tp-popular">
             <h2 class="tp-h" id="tp-popular">Popular tasks</h2>
             <ul class="tp-cards">
-              ${pages.map((p) => `<li><a href="/${p.slug}/"><b>${esc(p.nav)}</b><span>${esc(p.blurb)}</span>${ARROW}</a></li>`).join('\n              ')}
+              ${tasks.map((p) => `<li><a href="/${p.slug}/"><b>${esc(p.nav)}</b><span>${esc(p.blurb)}</span>${ARROW}</a></li>`).join('\n              ')}
             </ul>
           </section>
           `;
 
 function pageContent(p) {
-  const others = pages.filter((q) => q !== p);
+  const others = tasks.filter((q) => q !== p);
   return `
           <section class="tp tp-first" aria-labelledby="tp-how">
             <h2 class="tp-h" id="tp-how">How it works</h2>
@@ -71,7 +85,13 @@ function pageContent(p) {
               ${others.map((q) => `<li><a href="/${q.slug}/"><b>${esc(q.nav)}</b><span>${esc(q.blurb)}</span>${ARROW}</a></li>`).join('\n              ')}
             </ul>
           </section>
-          <h2 class="tp-h tp-all">Everything PDFs Lab can do</h2>
+          ${p.group === 'lang' ? `<section class="tp" aria-labelledby="tp-langs">
+            <h2 class="tp-h" id="tp-langs">Other languages</h2>
+            <ul class="tp-cards">
+              ${langs.filter((q) => q !== p).map((q) => `<li><a href="/${q.slug}/"><b>${esc(q.nav)}</b><span lang="${LANG_CODE[q.typeLang]}">${esc(q.native)}</span>${ARROW}</a></li>`).join('\n              ')}
+            </ul>
+          </section>
+          ` : ''}<h2 class="tp-h tp-all">Everything PDFs Lab can do</h2>
           `;
 }
 
@@ -87,6 +107,7 @@ function pageHead(p) {
     operatingSystem: 'Any (web browser)',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
     image: `${SITE}/assets/og.png`,
+    ...(p.group === 'lang' ? { inLanguage: ['en', LANG_CODE[p.typeLang]], alternateName: p.h1Native } : {}),
   };
   const faq = {
     '@context': 'https://schema.org',
@@ -128,6 +149,7 @@ ${jsonLd(crumbs)}
 let home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 home = fill(home, 'content', homeContent);
 home = fill(home, 'footlinks', footLinks);
+home = fill(home, 'langs', langChips(null));
 fs.writeFileSync(path.join(ROOT, 'index.html'), home);
 
 // ---------- Task pages ----------
@@ -135,12 +157,14 @@ for (const p of pages) {
   let html = home;
   html = fill(html, 'head', pageHead(p));
   html = fill(html, 'intro', `
-            <h1 class="lp-h1-task">${esc(p.h1)}</h1>
+            <h1 class="lp-h1-task">${esc(p.h1)}</h1>${p.h1Native ? `
+            <p class="lp-native" lang="${LANG_CODE[p.typeLang]}">${esc(p.h1Native)}</p>` : ''}
             <p class="lp-lede">${esc(p.lede)}</p>
             `);
+  if (p.group === 'lang') html = fill(html, 'langs', langChips(p));
   html = fill(html, 'sheet', p.sheet + '\n            ');
   html = fill(html, 'content', pageContent(p));
-  html = html.replace('<body class="is-landing">', `<body class="is-landing" data-start-tool="${esc(p.tool)}">`);
+  html = html.replace('<body class="is-landing">', `<body class="is-landing" data-start-tool="${esc(p.tool)}"${p.typeLang ? ` data-type-lang="${esc(p.typeLang)}"` : ''}>`);
   // Pages live one folder down, so shared files are linked from the site root.
   html = html.replace(/(href|src)="(css|js|vendor|assets)\//g, '$1="/$2/');
   html = html.replace('<html lang="en">', `<html lang="en">\n<!-- Generated by scripts/build-pages.js from index.html and pages/pages.js. Do not edit by hand. -->`);

@@ -4,7 +4,7 @@
 //
 // Keep answers honest and specific. These pages are what people land on from search.
 
-module.exports = [
+const tasks = [
   {
     slug: 'edit-pdf-text',
     tool: 'edittext',
@@ -194,3 +194,110 @@ module.exports = [
     ],
   },
 ];
+
+// ---------- Indian-language pages (/edit-tamil-pdf/ and so on) ----------
+// Each language has its own sample document, typing example and font names, so every page
+// is genuinely about that language. `typeLang` presets English-letter typing for it.
+const LANGS = [
+  { key: 'tamil', typeLang: 'taml', name: 'Tamil', native: 'தமிழ்', editor: 'தமிழ் PDF எடிட்டர்',
+    doc: ['வாடகை ஒப்பந்தம்', 'வாடகைதாரர் பெயர்:', 'கோவிந்தன்', 'முருகன்', ', சென்னை', 'மாத வாடகை:', '₹18,000', 'கையொப்பம்'],
+    typing: [['amma', 'அம்மா'], ['vanakkam', 'வணக்கம்'], ['nanri', 'நன்றி']],
+    fonts: 'Latha, Vijaya, Nirmala UI and Noto Sans Tamil', legacy: 'Bamini or TSCu',
+    places: 'Chennai, Coimbatore, Madurai and across Tamil Nadu and Sri Lanka' },
+  { key: 'hindi', typeLang: 'deva', name: 'Hindi', native: 'हिंदी', editor: 'हिंदी PDF एडिटर',
+    doc: ['किरायानामा', 'किरायेदार का नाम:', 'प्रिया', 'प्रिया शर्मा', ', दिल्ली', 'मासिक किराया:', '₹18,000', 'हस्ताक्षर'],
+    typing: [['namaste', 'नमस्ते'], ['kiraya', 'किराया'], ['dhanyavad', 'धन्यवाद']],
+    fonts: 'Mangal, Kokila, Aparajita, Nirmala UI and Noto Sans Devanagari', legacy: 'Kruti Dev, DevLys or Chanakya',
+    places: 'Delhi, Uttar Pradesh, Bihar, Rajasthan, Madhya Pradesh and across North India' },
+  { key: 'telugu', typeLang: 'telu', name: 'Telugu', native: 'తెలుగు', editor: 'తెలుగు PDF ఎడిటర్',
+    doc: ['అద్దె ఒప్పందం', 'అద్దెదారు పేరు:', 'రాము', 'రాము రెడ్డి', ', హైదరాబాద్', 'నెలసరి అద్దె:', '₹16,000', 'సంతకం'],
+    typing: [['namaskaram', 'నమస్కారం'], ['amma', 'అమ్మ'], ['dhanyavadalu', 'ధన్యవాదాలు']],
+    fonts: 'Gautami, Vani, Nirmala UI and Noto Sans Telugu', legacy: 'Anu or other older Telugu typing fonts',
+    places: 'Andhra Pradesh and Telangana' },
+  { key: 'kannada', typeLang: 'knda', name: 'Kannada', native: 'ಕನ್ನಡ', editor: 'ಕನ್ನಡ PDF ಎಡಿಟರ್',
+    doc: ['ಬಾಡಿಗೆ ಒಪ್ಪಂದ', 'ಬಾಡಿಗೆದಾರರ ಹೆಸರು:', 'ಶ್ರೀನಿವಾಸ', 'ಶ್ರೀನಿವಾಸ ರಾವ್', ', ಬೆಂಗಳೂರು', 'ಮಾಸಿಕ ಬಾಡಿಗೆ:', '₹20,000', 'ಸಹಿ'],
+    typing: [['namaskara', 'ನಮಸ್ಕಾರ'], ['kannada', 'ಕನ್ನಡ'], ['dhanyavadagalu', 'ಧನ್ಯವಾದಗಳು']],
+    fonts: 'Tunga, Nirmala UI and Noto Sans Kannada', legacy: 'Nudi or Baraha (older versions)',
+    places: 'Bengaluru, Mysuru and across Karnataka' },
+  { key: 'malayalam', typeLang: 'mlym', name: 'Malayalam', native: 'മലയാളം', editor: 'മലയാളം PDF എഡിറ്റർ',
+    doc: ['വാടക കരാർ', 'വാടകക്കാരന്റെ പേര്:', 'രാജു', 'രാജു മേനോൻ', ', കൊച്ചി', 'പ്രതിമാസ വാടക:', '₹15,000', 'ഒപ്പ്'],
+    typing: [['namaskaram', 'നമസ്കാരം'], ['malayalam', 'മലയാളം'], ['nanni', 'നന്ദി']],
+    fonts: 'Kartika, Nirmala UI and Noto Sans Malayalam', legacy: 'ML-TT Karthika or other ML-TT fonts',
+    places: 'Kerala' },
+  { key: 'marathi', typeLang: 'mr', name: 'Marathi', native: 'मराठी', editor: 'मराठी PDF एडिटर',
+    doc: ['भाडेकरार', 'भाडेकरूचे नाव:', 'सुनील', 'सुनील पाटील', ', पुणे', 'मासिक भाडे:', '₹15,000', 'सही'],
+    typing: [['namaskar', 'नमस्कार'], ['aai', 'आई'], ['dhanyavad', 'धन्यवाद']],
+    fonts: 'Mangal, Kokila, Nirmala UI and Noto Sans Devanagari', legacy: 'Shivaji, Kruti Dev or DevLys',
+    places: 'Mumbai, Pune and across Maharashtra' },
+  { key: 'bengali', typeLang: 'beng', name: 'Bengali', native: 'বাংলা', editor: 'বাংলা PDF এডিটর',
+    doc: ['ভাড়ার চুক্তি', 'ভাড়াটিয়ার নাম:', 'প্রিয়া', 'প্রিয়া দাস', ', কলকাতা', 'মাসিক ভাড়া:', '₹12,000', 'স্বাক্ষর'],
+    typing: [['ami', 'আমি'], ['bhalo', 'ভালো'], ['kolkata', 'কলকাতা']],
+    fonts: 'Vrinda, Shonar Bangla, Nirmala UI and Noto Sans Bengali', legacy: 'SutonnyMJ or other Bijoy fonts',
+    places: 'West Bengal, Tripura and Bangladesh, and Assamese too' },
+  { key: 'gujarati', typeLang: 'gujr', name: 'Gujarati', native: 'ગુજરાતી', editor: 'ગુજરાતી PDF એડિટર',
+    doc: ['ભાડા કરાર', 'ભાડૂઆતનું નામ:', 'રમેશ', 'રમેશ પટેલ', ', અમદાવાદ', 'માસિક ભાડું:', '₹14,000', 'સહી'],
+    typing: [['kem cho', 'કેમ છો'], ['aabhar', 'આભાર'], ['gujarat', 'ગુજરાત']],
+    fonts: 'Shruti, Nirmala UI and Noto Sans Gujarati', legacy: 'older Gujarati typing fonts such as Gopika',
+    places: 'Ahmedabad, Surat and across Gujarat' },
+  { key: 'punjabi', typeLang: 'guru', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', editor: 'ਪੰਜਾਬੀ PDF ਐਡੀਟਰ',
+    doc: ['ਕਿਰਾਇਆ ਸਮਝੌਤਾ', 'ਕਿਰਾਏਦਾਰ ਦਾ ਨਾਮ:', 'ਹਰਪ੍ਰੀਤ', 'ਹਰਪ੍ਰੀਤ ਸਿੰਘ', ', ਲੁਧਿਆਣਾ', 'ਮਹੀਨਾਵਾਰ ਕਿਰਾਇਆ:', '₹10,000', 'ਦਸਤਖ਼ਤ'],
+    typing: [['sat sri akal', 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ'], ['punjab', 'ਪੰਜਾਬ'], ['dhanvad', 'ਧੰਨਵਾਦ']],
+    fonts: 'Raavi, Nirmala UI and Noto Sans Gurmukhi', legacy: 'AnmolLipi or Gurbani Akhar',
+    places: 'Punjab' },
+  { key: 'odia', typeLang: 'orya', name: 'Odia', native: 'ଓଡ଼ିଆ', editor: 'ଓଡ଼ିଆ PDF ଏଡିଟର',
+    doc: ['ଭଡ଼ା ଚୁକ୍ତି', 'ଭଡ଼ାଟିଆଙ୍କ ନାମ:', 'ସୁନୀଲ', 'ସୁନୀଲ ମହାନ୍ତି', ', ଭୁବନେଶ୍ୱର', 'ମାସିକ ଭଡ଼ା:', '₹9,000', 'ଦସ୍ତଖତ'],
+    typing: [['namaskar', 'ନମସ୍କାର'], ['odisha', 'ଓଡ଼ିଶା'], ['dhanyabad', 'ଧନ୍ୟବାଦ']],
+    fonts: 'Kalinga, Nirmala UI and Noto Sans Oriya', legacy: 'Akruti Oriya or other older typing fonts',
+    places: 'Odisha' },
+];
+
+const langPages = LANGS.map((l) => {
+  const [t, label, before, after, place, rentLabel, rent, sign] = l.doc;
+  const ex = l.typing.map(([a, b]) => `${a} → ${b}`).join(', ');
+  return {
+    slug: `edit-${l.key}-pdf`,
+    group: 'lang',
+    tool: 'edittext',
+    typeLang: l.typeLang,
+    nav: `Edit ${l.name} PDF`,
+    native: l.native,
+    blurb: `Change ${l.name} text in a PDF, or type ${l.name} with English letters.`,
+    title: `Edit ${l.name} PDF Online Free | ${l.editor} | PDFsLab`,
+    description: `Edit ${l.name} text in any PDF for free. PDFsLab detects ${l.name} and its font, joins letters correctly, and lets you type ${l.name} in English letters (${l.typing[0][0]} → ${l.typing[0][1]}). Never uploaded.`,
+    h1: `Edit ${l.name} PDF online, free`,
+    h1Native: l.editor,
+    lede: `Click any ${l.name} line in your PDF and change it. PDFsLab detects the language and the font, and you can type ${l.name} with English letters: ${ex}.`,
+    sheet: `
+            <div class="lp-sheet lp-sheet-indic">
+              <h3>${t}</h3>
+              <div class="lp-m">${l.native} · PDF</div>
+              <p>${label} <span class="lp-strike">${before}</span><span class="lp-fix">${after}</span>${place}</p>
+              <p>${rentLabel} <span class="lp-hl">${rent}</span></p>
+              <p class="lp-signrow">${sign} <span class="lp-dots"><span class="lp-sig">${l.typing[0][1]}</span></span></p>
+            </div>
+            <div class="lp-callout lp-c1">${l.name} detected,<br/>font too
+              <svg width="120" height="60" viewBox="0 0 120 60"><path d="M4 8c40 0 80 10 110 44M104 46l10 6 0-12"/></svg></div>
+            <div class="lp-callout lp-c2">type “${l.typing[0][0]}”,<br/>get ${l.typing[0][1]}
+              <svg width="110" height="50" viewBox="0 0 110 50"><path d="M106 6C70 6 34 16 6 40M16 42l-10-2 4-9"/></svg></div>`,
+    steps: [
+      ['Open your PDF', `Choose your ${l.name} PDF or drag it onto this page. It opens in your browser and is never uploaded.`],
+      [`Click the ${l.name} text`, `Click any line. The box shows the language (${l.name}) and the font found in the PDF, such as ${l.fonts.split(',')[0]}.`],
+      [`Type in ${l.name} and download`, `Type with your ${l.name} keyboard, or in English letters: ${ex}. Press space to accept a word, then Apply and download.`],
+    ],
+    why: [
+      [`${l.name} letters join correctly`, `Vowel signs and joined letters are shaped with HarfBuzz, the same engine browsers use, so the saved PDF looks exactly like the screen.`],
+      ['No Indian keyboard needed', `Type ${l.name} with English letters, like ${ex}. A few spellings are suggested as you type; press 1, 2 or 3 to pick one.`],
+      [`Made for ${l.name} documents`, `Rental agreements, certificates, letters and forms from ${l.places}. The ₹ sign works too.`],
+    ],
+    faq: [
+      [`Can I edit ${l.name} text that’s already in the PDF?`, `Yes. Choose Edit text and click a ${l.name} line. PDFsLab reads the words, shows the language and font, and saves your change with a matching ${l.name} font.`],
+      [`Which ${l.name} fonts does it detect?`, `Unicode ${l.name} fonts such as ${l.fonts}. Your edit is written in Noto Sans ${l.name === 'Odia' ? 'Oriya' : l.name === 'Marathi' || l.name === 'Hindi' ? 'Devanagari' : l.name === 'Punjabi' ? 'Gurmukhi' : l.name}, a free font made for these letters, so vowel signs and joined letters come out right.`],
+      [`How do I type ${l.name} without a ${l.name} keyboard?`, `Just type in English letters. For example: ${ex}. Press space to accept the suggested word, a number key to pick another spelling, or Esc to keep the English word.`],
+      [`My PDF uses ${l.legacy}. Will it work?`, `Older typing fonts like these store English letters that only look like ${l.name}, so the words can’t be read back from the PDF. You can still cover the line with White-out and type it again in ${l.name}.`],
+      [`Can I edit a scanned ${l.name} PDF?`, `A scanned page is a picture, so there’s no text to click. Use White-out to cover the part to change, then Add text to type the new words in ${l.name}.`],
+      ['Is it free, and is my file uploaded?', 'It’s free with no account or watermark, and your file is never uploaded. Everything happens inside your browser.'],
+    ],
+  };
+});
+
+module.exports = [...tasks, ...langPages];

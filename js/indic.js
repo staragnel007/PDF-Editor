@@ -79,7 +79,7 @@ export function cleanText(str) {
 
 // Older Hindi "typing" fonts store English letters that only look like Hindi, so the
 // real words can't be read back from the PDF.
-export const LEGACY_FONT = /kruti|devlys|chanakya|walkman|shivaji|akruti|baamini|vanavil|amarujala|dv[-_ ]?ttyogesh|aps[-_ ]?dv|agra|shusha|saral|krishna|gist|bhaskar|nai ?dunia/i;
+export const LEGACY_FONT = /kruti|devlys|chanakya|walkman|shivaji|akruti|baamini|bamini|tscu|vanavil|amarujala|dv[-_ ]?ttyogesh|aps[-_ ]?dv|agra|shusha|saral|krishna|gist|bhaskar|nai ?dunia|sutonny|bijoy|anmol|gurbani ?akhar|nudi|baraha|ml-?tt|gopika/i;
 
 // Names of common Indian-language fonts, so the popup can say what it found.
 const KNOWN = /mangal|kokila|aparajita|utsaah|nirmala|latha|vijaya|gautami|vani|tunga|kartika|vrinda|shonar|raavi|shruti|kalinga|lohit|noto ?sans|noto ?serif|mukta|hind|poppins|baloo|tiro|sakal|arial unicode/i;

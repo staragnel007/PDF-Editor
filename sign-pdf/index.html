@@ -105,14 +105,14 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=202612032026" />
+  <link rel="stylesheet" href="/css/style.css?v=202612032040" />
 </head>
 <body class="is-landing" data-start-tool="draw">
   <header class="topbar">
     <a class="brand" id="brandLink" href="/" title="Back to the PDFsLab home page">
       <img src="/assets/logo.svg" alt="" width="28" height="28" />
       <span>PDFsLab</span>
-      <span class="version" title="App version">v261203.2026</span>
+      <span class="version" title="App version">v261203.2040</span>
     </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -230,7 +230,7 @@
         <div class="lp-wrap">
           <nav class="lp-nav" aria-label="Main">
             <a class="lp-logo" href="/" aria-label="PDFsLab home"><img src="/assets/logo.svg" alt="" width="40" height="40" />PDFsLab</a>
-            <div class="lp-links"><a href="#tools">Tools</a><a href="#privacy">Privacy</a></div>
+            <div class="lp-links"><a href="#tools">Tools</a><a href="#languages">Languages</a><a href="#privacy">Privacy</a></div>
           </nav>
           <div class="lp-intro">
             <!-- page:intro -->
@@ -312,6 +312,38 @@
             <div><h2><span>Fix the pages</span></h2><p>Rotate sideways pages and remove the ones you don’t need.</p></div>
             <div><h2><span>Preview first</span></h2><p>See the exact file you’ll get before you download it.</p></div>
           </div>
+          <section class="lp-indic" id="languages" aria-labelledby="lp-indic-h">
+            <div class="lp-indic-top">
+              <div>
+                <h2 id="lp-indic-h">Edit PDFs in your language</h2>
+                <p>Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia. PDFsLab finds the language and the font, keeps vowel signs and joined letters right, and lets you type with English letters.</p>
+              </div>
+              <div class="lp-type" aria-label="Typing examples">
+                <div><kbd>appa</kbd><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span lang="ta">அப்பா</span></div>
+                <div><kbd>namaste</kbd><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span lang="hi">नमस्ते</span></div>
+                <div><kbd>namaskaram</kbd><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span lang="te">నమస్కారం</span></div>
+              </div>
+            </div>
+            <div class="lp-indic-points">
+              <div><h3><span>Finds the language and font</span></h3><p>Click a line to see its language and font, like Latha, Mangal or Nirmala UI. Your edit uses a matching font.</p></div>
+              <div><h3><span>Letters stay joined</span></h3><p>Vowel signs and joined letters are shaped the way your browser does it, so the saved PDF matches the screen.</p></div>
+              <div><h3><span>No Indian keyboard needed</span></h3><p>Type in English letters and pick the word. ₹ amounts and English names fit right into the same line.</p></div>
+            </div>
+            <!-- page:langs -->
+            <nav class="lp-langs" aria-label="Edit PDFs by language">
+              <a href="/edit-tamil-pdf/"><b lang="ta">தமிழ்</b><span>Tamil</span></a>
+              <a href="/edit-hindi-pdf/"><b lang="hi">हिंदी</b><span>Hindi</span></a>
+              <a href="/edit-telugu-pdf/"><b lang="te">తెలుగు</b><span>Telugu</span></a>
+              <a href="/edit-kannada-pdf/"><b lang="kn">ಕನ್ನಡ</b><span>Kannada</span></a>
+              <a href="/edit-malayalam-pdf/"><b lang="ml">മലയാളം</b><span>Malayalam</span></a>
+              <a href="/edit-marathi-pdf/"><b lang="mr">मराठी</b><span>Marathi</span></a>
+              <a href="/edit-bengali-pdf/"><b lang="bn">বাংলা</b><span>Bengali</span></a>
+              <a href="/edit-gujarati-pdf/"><b lang="gu">ગુજરાતી</b><span>Gujarati</span></a>
+              <a href="/edit-punjabi-pdf/"><b lang="pa">ਪੰਜਾਬੀ</b><span>Punjabi</span></a>
+              <a href="/edit-odia-pdf/"><b lang="or">ଓଡ଼ିଆ</b><span>Odia</span></a>
+            </nav>
+            <!-- /page:langs -->
+          </section>
           <div class="lp-privacy" id="privacy">
             <div>
               <h2>Nothing leaves your device</h2>
@@ -326,6 +358,18 @@
             <a href="/white-out-pdf/">White out a PDF</a>
             <a href="/add-line-to-pdf/">Add lines to a PDF</a>
             <a href="/highlight-pdf/">Highlight a PDF</a>
+          </nav>
+          <nav class="lp-tasks lp-tasks-langs" aria-label="Edit PDFs by language">
+            <a href="/edit-tamil-pdf/">Edit Tamil PDF</a>
+            <a href="/edit-hindi-pdf/">Edit Hindi PDF</a>
+            <a href="/edit-telugu-pdf/">Edit Telugu PDF</a>
+            <a href="/edit-kannada-pdf/">Edit Kannada PDF</a>
+            <a href="/edit-malayalam-pdf/">Edit Malayalam PDF</a>
+            <a href="/edit-marathi-pdf/">Edit Marathi PDF</a>
+            <a href="/edit-bengali-pdf/">Edit Bengali PDF</a>
+            <a href="/edit-gujarati-pdf/">Edit Gujarati PDF</a>
+            <a href="/edit-punjabi-pdf/">Edit Punjabi PDF</a>
+            <a href="/edit-odia-pdf/">Edit Odia PDF</a>
           </nav>
           <!-- /page:footlinks -->
           <footer class="lp-foot"><span>PDFs Lab</span><span class="lp-foot-links"><button class="lp-link open-feedback" type="button">Send feedback</button><a class="lp-link" href="/licenses/">Licences</a></span><span>pdfslab.com</span></footer>
@@ -479,6 +523,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="/js/app.js?v=202612032026"></script>
+  <script type="module" src="/js/app.js?v=202612032040"></script>
 </body>
 </html>

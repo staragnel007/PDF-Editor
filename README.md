@@ -68,6 +68,8 @@ The server listens on the `PORT` Railway provides, serves only the app's files, 
 
 Pages like `/edit-pdf-text/` and `/sign-pdf/` help people find the site from search. Each one is generated from `index.html`, so it includes the full editor, and it opens with its own tool already selected. To change them:
 
+There is also one page per Indian language (`/edit-tamil-pdf/`, `/edit-hindi-pdf/`, …). Each has its own sample document, typing examples and fonts, and presets English-letter typing to that language.
+
 1. Edit the content in `pages/pages.js`, or the shared design in `index.html`.
 2. Run `npm run build:pages`. This rebuilds the pages, adds their links to the home page and updates `sitemap.xml`.
 
