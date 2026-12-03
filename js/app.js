@@ -7,6 +7,8 @@
 // edit in the right place, and export needs no conversion at all.
 
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
+import * as indic from './indic.js';
+import { applyActualText } from './actualtext.js';
 
 const VENDOR = new URL('../vendor/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = VENDOR + 'pdf.worker.min.mjs';
@@ -50,7 +52,7 @@ const els = {
   pop: $('pop'), popTitle: $('popTitle'), popFontCard: $('popFontCard'), popDetected: $('popDetected'),
   popBadge: $('popBadge'), popMapped: $('popMapped'), popText: $('popText'), popFamily: $('popFamily'),
   popBold: $('popBold'), popItalic: $('popItalic'), popSize: $('popSize'), popColor: $('popColor'),
-  popRemove: $('popRemove'), popCancel: $('popCancel'), popApply: $('popApply'), popClose: $('popClose'),
+  popLang: $('popLang'), popWarn: $('popWarn'), popRemove: $('popRemove'), popCancel: $('popCancel'), popApply: $('popApply'), popClose: $('popClose'),
   tip: $('hoverTip'), tipFont: $('tipFont'), editHint: $('editHint'), editHintClose: $('editHintClose'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
   preview: $('preview'), previewPages: $('previewPages'), previewInfo: $('previewInfo'),
   tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
@@ -441,7 +443,7 @@ function drawObject(p, o, g) {
     const angle = mod360(viewRotation(p) - o.rot);
     const inner = svgEl('g', { transform: `translate(${sx},${sy}) rotate(${angle})` }, g);
     const hit = svgEl('rect', { class: 'hit' }, inner);
-    const f = FONT_CSS[o.font];
+    const f = textStyle(o);
     const t = svgEl('text', { x: 0, y: 0, fill: o.color, 'font-size': o.size * z,
       'font-family': f.family, 'font-weight': f.weight, 'font-style': f.style, style: 'white-space:pre' }, inner);
     o.text.split('\n').forEach((line, i) => {
@@ -466,9 +468,30 @@ function drawObject(p, o, g) {
   }
 }
 
+// How a text object looks on screen. Text in an Indian script uses the matching Noto font
+// (the same one used when saving); everything else uses the standard PDF fonts.
+function textStyle(o) {
+  const key = indic.fontScript(o.text);
+  if (!key) return FONT_CSS[o.font];
+  const bold = /Bold/.test(o.font);
+  if (!indic.screenFontReady(key, bold)) indic.loadScreenFont(key, bold).then(redrawAll);
+  return { family: indic.familyOf(key), weight: bold ? 700 : 400, style: 'normal', key };
+}
+
+let redrawQueued = false;
+function redrawAll() {
+  if (redrawQueued) return;
+  redrawQueued = true;
+  requestAnimationFrame(() => {
+    redrawQueued = false;
+    for (const p of state.pages) if (p.svg) drawOverlay(p);
+    positionPopover();
+  });
+}
+
 const measureCtx = document.createElement('canvas').getContext('2d');
 function measureText(o) {
-  const f = FONT_CSS[o.font];
+  const f = textStyle(o);
   measureCtx.font = `${f.style} ${f.weight} ${o.size * state.zoom}px ${f.family}`;
   return Math.max(...o.text.split('\n').map((l) => measureCtx.measureText(l).width));
 }
@@ -1080,25 +1103,54 @@ function fillPopover() {
   els.popRemove.hidden = !textEditor.target;
   els.popRemove.textContent = textEditor.target?.cover ? 'Revert to original' : 'Delete';
 
-  if (draft.detectedName) {
-    const exact = STANDARD_14.test(draft.detectedName.replace(/[\s,]/g, '-').replace(/MT$|PS$/, ''));
-    els.popDetected.textContent = `Detected: ${draft.detectedName} (${+draft.detectedSize.toFixed(1)}pt)`;
+  const warn = !draft.lossy ? ''
+    : indic.LEGACY_FONT.test(draft.detectedName || '')
+      ? `This PDF uses ${draft.detectedName}, an older Hindi typing font. Its letters can’t be read back from the PDF, so please type the line again in Hindi (Unicode).`
+      : 'Some letters in this line couldn’t be read from the PDF. Please check the text below before you apply.';
+  els.popWarn.textContent = warn;
+  els.popWarn.hidden = !warn;
+  updateMapping();
+}
+
+// The font card: what was found in the PDF, and what the edit will be saved with.
+function updateMapping() {
+  const { draft } = textEditor;
+  const f = splitFont(draft.font);
+  const key = indic.fontScript(draft.text);
+  const name = draft.detectedName;
+  if (name) els.popDetected.textContent = `Detected: ${name} (${+draft.detectedSize.toFixed(1)}pt)`;
+  if (key) {
+    const s = indic.SCRIPTS[key];
+    const fontName = indic.detectScript(draft.text) ? s.font : 'Noto Sans';
+    const exact = !!name && name.replace(/[\s_-]/g, '').toLowerCase().includes(s.font.replace(/ /g, '').toLowerCase());
+    if (!name) els.popDetected.textContent = indic.detectScript(draft.text) ? `Typing in ${s.script}` : 'Text with ₹ sign';
+    els.popBadge.textContent = exact ? 'Exact font' : name ? 'Closest match' : 'Auto font';
+    els.popBadge.className = 'badge ' + (exact ? 'exact' : 'close');
+    els.popBadge.title = exact
+      ? `This PDF uses ${s.font}, so your edit will match exactly.`
+      : indic.detectScript(draft.text) ? `Your edit uses ${s.font}, a free font made for ${s.script} letters, which joins vowel signs and conjuncts correctly.` : 'The built-in PDF fonts have no ₹ sign, so this text uses Noto Sans.';
+    els.popMapped.textContent = `Mapped to: ${fontName} • Weight: ${f.bold ? 'Bold' : 'Regular'}`;
+    const lang = indic.languageOf(draft.text);
+    els.popLang.textContent = lang ? `Language: ${lang}` : '';
+  } else if (name) {
+    const exact = STANDARD_14.test(name.replace(/[\s,]/g, '-').replace(/MT$|PS$/, ''));
     els.popBadge.textContent = exact ? 'Exact standard font' : 'Closest match';
     els.popBadge.className = 'badge ' + (exact ? 'exact' : 'close');
     els.popBadge.title = exact
       ? 'This PDF uses one of the built-in PDF fonts, so your edit will match exactly.'
       : 'The original font isn’t available for new letters, so the closest built-in font is used.';
-    els.popFontCard.hidden = false;
-  } else {
-    els.popFontCard.hidden = true;
+    els.popMapped.textContent = `Mapped to: ${FONT_LABEL[f.base]} • Weight: ${f.bold ? 'Bold' : 'Regular'} • Style: ${f.italic ? 'Italic' : 'Normal'}`;
   }
-  updateMapping();
-}
-
-function updateMapping() {
-  const { draft } = textEditor;
-  const f = splitFont(draft.font);
-  els.popMapped.textContent = `Mapped to: ${FONT_LABEL[f.base]} • Weight: ${f.bold ? 'Bold' : 'Regular'} • Style: ${f.italic ? 'Italic' : 'Normal'}`;
+  els.popLang.hidden = !els.popLang.textContent || !key;
+  els.popFontCard.hidden = !name && !key && els.popWarn.hidden;
+  // Indian-script text always uses its matching font, and has no italic.
+  let auto = els.popFamily.querySelector('option[value="auto"]');
+  if (!auto) { auto = new Option('', 'auto'); auto.hidden = true; els.popFamily.append(auto); }
+  auto.textContent = key ? 'Noto Sans (auto)' : '';
+  els.popFamily.value = key ? 'auto' : f.base;
+  els.popFamily.disabled = !!key;
+  els.popItalic.disabled = !!key;
+  els.popFamily.title = key ? 'Picked automatically to fit these letters' : 'Font';
 }
 
 // Place the popup below the text (or above it when there's no room), with a little pointer.
@@ -1190,6 +1242,14 @@ function removeEditedText() {
 // pdf-lib uses when saving (falls back to the browser's measurement).
 function textWidth(o) {
   const lines = o.text.split('\n');
+  const key = indic.fontScript(o.text);
+  if (key) {
+    const bold = /Bold/.test(o.font);
+    const ws = lines.map((l) => indic.lineWidth(l, key, bold, o.size));
+    if (ws.every((w) => w != null)) return Math.max(...ws);
+    indic.prepare([key]).then(redrawAll, () => {});
+    return measureText(o) / state.zoom;
+  }
   const f = stdFonts[o.font];
   if (f) {
     try { return Math.max(...lines.map((l) => f.widthOfTextAtSize(l, o.size))); } catch { /* unsupported char */ }
@@ -1246,6 +1306,8 @@ function showHoverTip(el, p) {
     const l = p.lines?.find((q) => q.key === +el.dataset.line);
     if (!l) return;
     name = detectFont(p, l).name; size = l.size;
+    const lang = indic.languageOf(l.str, l.script);
+    if (lang) name += ` • ${lang}`;
   } else {
     const o = p.objects.find((q) => q.id === el.dataset.id);
     if (!o) return;
@@ -1265,14 +1327,34 @@ let hoverDrag = false;
 
 // ---------- Existing text in the PDF ----------
 // Reads the page's text with pdf.js and groups it into lines that can be clicked and edited.
+// The original PDF opened with pdf-lib, for reading things pdf.js doesn't expose.
+let libDoc = null;
+function libDocFor(bytes) {
+  if (libDoc?.bytes !== bytes) libDoc = { bytes, doc: PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }) };
+  return libDoc.doc;
+}
+
 async function loadLines(p) {
   if (p.lines || p.linesLoading) return;
   p.linesLoading = true;
   try {
-    const [tc, ops] = await Promise.all([p.pdfPage.getTextContent(), p.pdfPage.getOperatorList().catch(() => null)]);
+    const [tc, ops] = await Promise.all([p.pdfPage.getTextContent({ includeMarkedContent: true }), p.pdfPage.getOperatorList().catch(() => null)]);
     p.textStyles = tc.styles;
     p.vlines = ops ? extractVectorLines(ops) : [];
-    p.lines = groupLines(tc.items.filter((it) => typeof it.str === 'string'), tc.styles);
+    let items = tc.items.filter((it) => typeof it.str === 'string');
+    // Indian-language text is often stored as glyphs plus a hidden label with the real words.
+    if (items.some((it) => /[\u0000-\u0008\u000e-\u001f\u0900-\u0d7f]/.test(it.str))) {
+      try {
+        const doc = await libDocFor(state.bytes);
+        items = applyActualText(tc.items, doc.getPage(p.index)) || items;
+      } catch (err) { console.warn(err); }
+    }
+    p.lines = groupLines(items, tc.styles);
+    const scripts = new Set(p.lines.map((l) => l.script).filter(Boolean));
+    if (scripts.size) {
+      for (const k of scripts) { indic.loadScreenFont(k, false); indic.loadScreenFont(k, true); }
+      indic.prepare(scripts).catch(() => {});
+    }
   } catch (err) {
     console.error(err);
     p.lines = [];
@@ -1401,6 +1483,8 @@ function describeLine(l) {
   return `${kind} · ${+l.width.toFixed(2)}pt`;
 }
 
+const INDIC_RE = /[\u0900-\u0d7f]/;
+
 function groupLines(items, styles) {
   const lines = [];
   let cur = null;
@@ -1419,11 +1503,13 @@ function groupLines(items, styles) {
 
     // Whitespace-only items can span big gaps (e.g. between table columns); never let them join runs.
     if (!it.str.trim()) { if (cur) cur.pendingSpace = true; if (it.hasEOL) cur = null; continue; }
-    if (cur && cur.fontName === it.fontName && cur.rot === deg && Math.abs(cur.size - size) < 0.6 &&
+    // Indian-script text is often split across several copies of one font, so join those too.
+    const indicPair = cur && ((INDIC_RE.test(cur.str) && !/[A-Za-z]/.test(it.str)) || (INDIC_RE.test(it.str) && !/[A-Za-z]/.test(cur.str)));
+    if (cur && (cur.fontName === it.fontName || indicPair) && cur.rot === deg && Math.abs(cur.size - size) < 0.6 &&
         Math.abs(cur.perp - perp) < size * 0.3) {
       const gap = along - cur.end;
       if (gap > -size * 0.5 && gap < size * 1.2) {
-        if ((gap > size * 0.15 || cur.pendingSpace) && !cur.str.endsWith(' ') && !it.str.startsWith(' ')) cur.str += ' ';
+        if ((indicPair ? gap > size * 0.15 : gap > size * 0.15 || cur.pendingSpace) && !cur.str.endsWith(' ') && !it.str.startsWith(' ')) cur.str += ' ';
         cur.pendingSpace = false;
         cur.str += it.str;
         cur.end = Math.max(cur.end, along + width);
@@ -1440,6 +1526,11 @@ function groupLines(items, styles) {
     };
     lines.push(cur);
     if (it.hasEOL) cur = null;
+  }
+  for (const l of lines) {
+    // Letters the PDF has no Unicode for come out as \0 or private-use characters.
+    if (/[\u0000-\u0008\u000e-\u001f\ufffd\ue000-\uf8ff]/.test(l.str)) { l.lossy = true; l.str = l.str.replace(/[\u0000-\u001f\ufffd\ue000-\uf8ff]/g, ''); }
+    l.script = indic.detectScript(l.str);
   }
   return lines.filter((l) => l.str.trim());
 }
@@ -1523,6 +1614,7 @@ function lineToObject(p, l) {
     cover: { ...rect, color: colors.bg },
     lines: (p.vlines || []).map((v) => clipLine(v, rect)).filter(Boolean),
     detectedName: name, detectedSize: size, detectedFont: font, detectedColor: colors.text,
+    lossy: !!l.lossy || (!l.script && indic.LEGACY_FONT.test(name)),
   };
 }
 
@@ -1640,6 +1732,15 @@ async function buildPdf() {
     return embeddedImages.get(id);
   };
 
+  // Indian-script text is shaped with HarfBuzz and saved as letter outlines, so it
+  // looks exactly as on screen in every PDF viewer.
+  const scripts = new Set();
+  for (const p of state.pages) if (!p.deleted) for (const o of p.objects) {
+    const k = o.type === 'text' && indic.fontScript(o.text);
+    if (k) scripts.add(k);
+  }
+  if (scripts.size) await indic.prepare(scripts);
+
   for (const p of state.pages) {
     if (p.deleted) continue;
     const page = docPages[p.index];
@@ -1678,6 +1779,18 @@ async function buildPdf() {
           for (const l of o.lines || []) drawPdfLine(page, l);
         }
         if (!o.text) continue;
+        const key = indic.fontScript(o.text);
+        if (key) {
+          const bold = /Bold/.test(o.font);
+          const a = (o.rot * Math.PI) / 180, lh = o.size * LINE_HEIGHT;
+          o.text.split('\n').forEach((line, i) => {
+            if (!line.trim()) return;
+            const { d } = indic.linePath(line, key, bold, o.size);
+            if (d) page.drawSvgPath(d, { x: o.x + Math.sin(a) * i * lh, y: o.y - Math.cos(a) * i * lh,
+              rotate: degrees(o.rot), color: hexToRgb(o.color), borderWidth: 0 });
+          });
+          continue;
+        }
         const font = await getFont(o.font);
         const supported = new Set(font.getCharacterSet());
         const text = [...o.text].map((ch) => {
@@ -1993,7 +2106,17 @@ els.redo.addEventListener('click', redo);
 els.del.addEventListener('click', deleteSelected);
 
 // Popup editor controls
-els.popText.addEventListener('input', () => { textEditor.draft.text = els.popText.value; onDraftChange(); });
+els.popText.addEventListener('input', () => {
+  const d = textEditor.draft;
+  const before = indic.fontScript(d.text);
+  d.text = els.popText.value;
+  const key = indic.fontScript(d.text);
+  if (key !== before) {
+    if (key) { indic.loadScreenFont(key, /Bold/.test(d.font)).then(redrawAll); indic.prepare([key]).then(redrawAll, () => {}); }
+  }
+  if (key || before) updateMapping();
+  onDraftChange();
+});
 els.popText.addEventListener('keydown', (e) => {
   e.stopPropagation();
   if (e.key === 'Escape') { e.preventDefault(); closeTextEditor(true); }
