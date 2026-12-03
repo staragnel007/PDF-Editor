@@ -32,7 +32,7 @@ const TASK_PAGES = require('./pages/pages.js').map((p) => p.slug);
 
 // Only these folders/files are served, so server.js, package.json, data/, .git etc. stay private.
 const PUBLIC = ['index.html', 'favicon.ico', 'robots.txt', 'sitemap.xml', 'css/', 'js/', 'vendor/', 'admin/', 'assets/',
-  ...TASK_PAGES.map((slug) => slug + '/')];
+  ...TASK_PAGES.map((slug) => slug + '/'), 'licenses/'];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -73,7 +73,7 @@ function serveStatic(req, res, urlPath) {
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
   if (urlPath === '/admin' || urlPath === '/admin/') urlPath = '/admin/index.html';
   const task = urlPath.replace(/^\/|\/$/g, '');
-  if (TASK_PAGES.includes(task)) {
+  if (TASK_PAGES.includes(task) || task === 'licenses') {
     // One address per page: /edit-pdf-text redirects to /edit-pdf-text/
     if (!urlPath.endsWith('/')) return send(res, 301, '', { Location: `/${task}/` });
     urlPath = `/${task}/index.html`;

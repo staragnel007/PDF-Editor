@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Licences and credits – PDFsLab</title>
+  <meta name="description" content="The open-source software, fonts and word lists PDFsLab uses, with their licences and authors." />
+  <link rel="canonical" href="https://pdfslab.com/licenses/" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <style>
+    @font-face { font-family: 'Archivo'; src: url('/vendor/fonts/archivo-latin-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+    :root { --desk: #223f9a; --ink: #172033; --muted: #5a6478; --line: #e3e7f0; --hl: #ffe234; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: #f6f7fb; }
+    header { background: var(--desk); color: #fff; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 0 22px; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 750; font-size: 19px; }
+    .brand img { width: 30px; height: 30px; }
+    header a.back { color: #c7d2f2; text-decoration: none; font-size: 15px; }
+    header a.back:hover { color: #fff; }
+    h1 { font-size: 34px; line-height: 1.2; margin: 44px 0 10px; letter-spacing: -0.01em; }
+    h1 span { background: linear-gradient(transparent 58%, var(--hl) 58%, var(--hl) 90%, transparent 90%); }
+    .lede { color: var(--muted); max-width: 64ch; margin: 0 0 30px; }
+    h2 { font-size: 20px; margin: 40px 0 12px; }
+    .item { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 0 0 12px; }
+    .item h3 { font-size: 16px; margin: 0 0 4px; }
+    .item p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
+    .item .lic { display: inline-block; font-size: 12.5px; font-weight: 650; color: #0b6b5a; background: #e3f6f1; border-radius: 6px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+    a { color: #2554c7; }
+    footer { color: var(--muted); font-size: 14px; padding: 40px 0 50px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="" />PDFsLab</a>
+      <a class="back" href="/">Back to the editor</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1><span>Licences and credits</span></h1>
+    <p class="lede">PDFsLab runs in your browser and is built on these open-source projects, fonts and word lists. Thank you to their authors. Each one keeps its own licence, linked below; the rest of PDFsLab is © PDFsLab.</p>
+
+    <h2>Reading and saving PDFs</h2>
+    <div class="item">
+      <h3>PDF.js <span class="lic">Apache-2.0</span></h3>
+      <p>Shows the pages and reads their text. © Mozilla Foundation and contributors. <a href="https://github.com/mozilla/pdf.js">Source</a> · <a href="/vendor/pdfjs/LICENSE">Licence</a></p>
+      <p>PDF.js includes: OpenJPEG (<a href="/vendor/pdfjs/wasm/LICENSE_OPENJPEG">BSD-2-Clause</a>), the PDFium JBIG2 decoder (<a href="/vendor/pdfjs/wasm/LICENSE_JBIG2">BSD-3-Clause</a>), qcms (<a href="/vendor/pdfjs/wasm/LICENSE_QCMS">MIT</a>), QuickJS (<a href="/vendor/pdfjs/wasm/LICENSE_QUICKJS">MIT</a>), a colour profile (<a href="/vendor/pdfjs/iccs/LICENSE">CC0</a>), the Foxit standard fonts (<a href="/vendor/pdfjs/standard_fonts/LICENSE_FOXIT">BSD-3-Clause</a>) and the Liberation Sans fonts (<a href="/vendor/pdfjs/standard_fonts/LICENSE_LIBERATION">GPL-2.0 with the font exception</a>). These fonts are only used to display PDFs whose own fonts are missing.</p>
+    </div>
+    <div class="item">
+      <h3>pdf-lib <span class="lic">MIT</span></h3>
+      <p>Writes your edits into the downloaded PDF. © 2019 Andrew Dillon. <a href="https://github.com/Hopding/pdf-lib">Source</a> · <a href="/vendor/pdf-lib/LICENSE.md">Licence</a></p>
+    </div>
+
+    <h2>Indian languages</h2>
+    <div class="item">
+      <h3>HarfBuzz (harfbuzzjs) <span class="lic">MIT</span></h3>
+      <p>Joins Indian-script letters, vowel signs and conjuncts correctly when saving. © The HarfBuzz and harfbuzzjs project authors. <a href="https://github.com/harfbuzz/harfbuzzjs">Source</a> · <a href="/vendor/harfbuzz/LICENSE">Licence</a></p>
+    </div>
+    <div class="item">
+      <h3>Noto Sans Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada and Malayalam <span class="lic">OFL-1.1</span></h3>
+      <p>Fonts for edited Indian-language text. © The Noto Project Authors. <a href="https://github.com/notofonts">Source</a> · <a href="/vendor/fonts/noto/OFL.txt">Licence</a></p>
+    </div>
+    <div class="item">
+      <h3>wordfreq word lists (Hindi, Bengali, Tamil) <span class="lic">CC BY-SA 4.0</span></h3>
+      <p>Help put real words first when you type these languages with English letters. Data from <a href="https://github.com/rspeer/wordfreq">wordfreq</a> by Robyn Speer, built from Wikipedia, subtitles, books, web and social media text (see its README for full credits), licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+      <p>Changes: cut to the 40,000 most common words, limited to each language's own script and to 16 letters or fewer, and normalised to Unicode NFC. The adapted lists are shared under the same licence: <a href="/vendor/words/deva-wordfreq.txt">Hindi</a> · <a href="/vendor/words/beng-wordfreq.txt">Bengali</a> · <a href="/vendor/words/taml-wordfreq.txt">Tamil</a> · <a href="/vendor/words/LICENSE.txt">notice</a>.</p>
+      <p>The everyday-word lists for the other languages and the typing rules were written for PDFsLab.</p>
+    </div>
+
+    <h2>Website fonts</h2>
+    <div class="item">
+      <h3>Archivo <span class="lic">OFL-1.1</span></h3>
+      <p>© 2020 The Archivo Project Authors. <a href="https://github.com/Omnibus-Type/Archivo">Source</a> · <a href="/vendor/fonts/LICENSE-archivo.txt">Licence</a></p>
+    </div>
+    <div class="item">
+      <h3>Caveat <span class="lic">OFL-1.1</span></h3>
+      <p>© 2014 The Caveat Project Authors. <a href="https://github.com/googlefonts/caveat">Source</a> · <a href="/vendor/fonts/LICENSE-caveat.txt">Licence</a></p>
+    </div>
+  </main>
+  <footer class="wrap">PDFsLab · <a href="/">pdfslab.com</a></footer>
+</body>
+</html>

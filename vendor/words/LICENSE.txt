@@ -1,0 +1,13 @@
+Word frequency lists for Hindi (deva-wordfreq.txt), Bengali (beng-wordfreq.txt) and Tamil (taml-wordfreq.txt)
+
+Source: wordfreq by Robyn Speer — https://github.com/rspeer/wordfreq
+The wordfreq data is licensed under the Creative Commons Attribution-ShareAlike 4.0 licence
+(CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+It is built from sources including Wikipedia, OpenSubtitles, Google Books Ngrams, Twitter, Reddit
+and the Common Crawl; see the wordfreq README for full credits.
+
+Changes made by PDFsLab: each list was cut to the 40,000 most common words, filtered to words written
+only in the language's own script and 16 letters or fewer, and normalised to Unicode NFC. The first
+line holds the number of words. These adapted lists are shared under the same CC BY-SA 4.0 licence.
+
+The rest of PDFsLab is not covered by this licence. All third-party licences: https://pdfslab.com/licenses/

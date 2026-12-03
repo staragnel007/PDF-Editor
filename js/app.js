@@ -1086,6 +1086,8 @@ function openTextEditor(p, x, y, target, preset = null) {
   els.pop.hidden = false;
   positionPopover();
   const ta = els.popText;
+  fitTextBox();
+  positionPopover();
   ta.focus();
   ta.select();
 }
@@ -1353,7 +1355,7 @@ async function loadLines(p) {
         items = applyActualText(tc.items, doc.getPage(p.index)) || items;
       } catch (err) { console.warn(err); }
     }
-    p.lines = groupLines(items, tc.styles);
+    p.lines = groupLines(items, tc.styles, (it) => blankKind(p, it));
     const scripts = new Set(p.lines.map((l) => l.script).filter(Boolean));
     if (scripts.size) {
       for (const k of scripts) { indic.loadScreenFont(k, false); indic.loadScreenFont(k, true); }
@@ -1489,7 +1491,50 @@ function describeLine(l) {
 
 const INDIC_RE = /[\u0900-\u0d7f]/;
 
-function groupLines(items, styles) {
+// Some PDFs (e.g. from LibreOffice) give Indian-script letters codes that pdf.js mistakes for
+// spaces, sometimes glued to a real space. Look at the page image to tell them apart:
+// returns null (can't tell), 'space' (empty), 'letter' (ink right up to the next letter)
+// or 'letter+space' (ink, then an empty gap at the end).
+function blankKind(p, it) {
+  const c = p.canvas;
+  if (!c?.width || !p.viewport) return null;
+  const [a, b, , , e, f] = it.transform;
+  const size = Math.hypot(it.transform[2], it.transform[3]);
+  const len = Math.hypot(a, b) || 1;
+  const u = [a / len, b / len], v = [-u[1], u[0]];
+  const w = it.width || 0;
+  if (w <= 0 || !size) return null;
+  const k = c.width / p.viewport.width;
+  let ctx;
+  try { ctx = c.getContext('2d', { willReadFrequently: true }); } catch { return null; }
+  // Share of inked pixels between x0..x1 (along the text), at mid-letter height
+  // (marks above letters, like the र् in कर्म, can overhang a space).
+  const inkShare = (x0, x1) => {
+    const pts = [[x0, 0.12 * size], [x1, 0.12 * size], [x0, 0.42 * size], [x1, 0.42 * size]]
+      .map(([x, y]) => [e + x * u[0] + y * v[0], f + x * u[1] + y * v[1]]);
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    const r = screenRect(p, { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
+    const x = Math.max(0, Math.floor(r.x * k)), y = Math.max(0, Math.floor(r.y * k));
+    const W = Math.min(c.width - x, Math.ceil(r.w * k)), H = Math.min(c.height - y, Math.ceil(r.h * k));
+    if (W < 1 || H < 2) return null;
+    let data;
+    try { data = ctx.getImageData(x, y, W, H).data; } catch { return null; }
+    const bg = [data[0], data[1], data[2]];
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 150) ink++;
+    }
+    return ink / (W * H);
+  };
+  const body = inkShare(0.3 * w, 0.7 * w);
+  if (body == null) return null;
+  const tail = w >= 0.35 * size ? inkShare(w - 0.2 * size, w - 0.04 * size) : null;
+  if (body < 0.06) return tail != null && tail > 0.3 ? 'letter' : 'space'; // empty middle, letter at the end
+  if (w < 0.35 * size) return 'letter';
+  return tail != null && tail < 0.02 ? 'letter+space' : 'letter';
+}
+
+function groupLines(items, styles, kindOfBlank = () => null) {
   const lines = [];
   let cur = null;
   for (const it of items) {
@@ -1506,15 +1551,24 @@ function groupLines(items, styles) {
     const width = it.width || 0;
 
     // Whitespace-only items can span big gaps (e.g. between table columns); never let them join runs.
-    if (!it.str.trim()) { if (cur) cur.pendingSpace = true; if (it.hasEOL) cur = null; continue; }
+    if (!it.str.trim()) {
+      // A "blank" with ink inside Indian-script text is really a letter: keep the word together.
+      const kind = cur && INDIC_RE.test(cur.str) ? kindOfBlank(it) : null;
+      if (kind === 'letter') cur.end = Math.max(cur.end, along + width);
+      else if (kind === 'letter+space') { cur.end = Math.max(cur.end, along + width); cur.forceSpace = true; }
+      else if (cur) cur.pendingSpace = true;
+      if (it.hasEOL) cur = null;
+      continue;
+    }
     // Indian-script text is often split across several copies of one font, so join those too.
     const indicPair = cur && ((INDIC_RE.test(cur.str) && !/[A-Za-z]/.test(it.str)) || (INDIC_RE.test(it.str) && !/[A-Za-z]/.test(cur.str)));
     if (cur && (cur.fontName === it.fontName || indicPair) && cur.rot === deg && Math.abs(cur.size - size) < 0.6 &&
         Math.abs(cur.perp - perp) < size * 0.3) {
       const gap = along - cur.end;
       if (gap > -size * 0.5 && gap < size * 1.2) {
-        if ((indicPair ? gap > size * 0.15 : gap > size * 0.15 || cur.pendingSpace) && !cur.str.endsWith(' ') && !it.str.startsWith(' ')) cur.str += ' ';
+        if ((indicPair ? gap > size * 0.3 || cur.forceSpace || (cur.pendingSpace && gap > size * 0.18) : gap > size * 0.15 || cur.pendingSpace) && !cur.str.endsWith(' ') && !it.str.startsWith(' ')) cur.str += ' ';
         cur.pendingSpace = false;
+        cur.forceSpace = false;
         cur.str += it.str;
         cur.end = Math.max(cur.end, along + width);
         if (it.hasEOL) cur = null;
@@ -1534,6 +1588,7 @@ function groupLines(items, styles) {
   for (const l of lines) {
     // Letters the PDF has no Unicode for come out as \0 or private-use characters.
     if (/[\u0000-\u0008\u000e-\u001f\ufffd\ue000-\uf8ff]/.test(l.str)) { l.lossy = true; l.str = l.str.replace(/[\u0000-\u001f\ufffd\ue000-\uf8ff]/g, ''); }
+    l.str = indic.cleanText(l.str);
     l.script = indic.detectScript(l.str);
   }
   return lines.filter((l) => l.str.trim());
@@ -2158,6 +2213,7 @@ function setTypingLang(lang) {
     const ex = l.example.split(' ').map((w) => translit.suggest(w, lang)[0]).join(' ');
     els.popTlHint.textContent = `${l.example} → ${ex}`;
     els.popTlHint.title = `Type ${l.name} with English letters, e.g. ${l.example} → ${ex}. Space accepts the first suggestion.`;
+    translit.loadWords(lang).then(() => { if (typing.lang === lang) updateSuggestions(); });
     const sc = translit.scriptOfLang(lang);
     indic.loadScreenFont(sc, false);
     indic.prepare([sc]).catch(() => {});
@@ -2188,7 +2244,7 @@ function updateSuggestions() {
   const w = typing.lang && wordBeforeCaret();
   typing.word = w;
   typing.cands = w && !(typing.skip && typing.skip.start === w.start && w.word.startsWith(typing.skip.word))
-    ? translit.suggest(w.word, typing.lang) : [];
+    ? translit.suggest(w.word, typing.lang, 4) : [];
   const box = els.popCands;
   box.replaceChildren();
   box.hidden = !typing.cands.length;
@@ -2262,7 +2318,14 @@ els.popText.addEventListener('input', (e) => {
   syncDraftText();
   updateSuggestions();
 });
+// The typing box grows with its text (up to its maximum height), so nothing hides behind a scrollbar.
+function fitTextBox() {
+  const ta = els.popText;
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight + 4, 160) + 'px';
+}
 function syncDraftText() {
+  fitTextBox();
   const d = textEditor.draft;
   const before = indic.fontScript(d.text);
   d.text = els.popText.value;

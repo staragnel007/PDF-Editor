@@ -193,6 +193,9 @@ body.is-landing main { background: #172c6e; }
 .lp-privacy p { margin: 10px 0 0; color: #c3cdee; font-size: 17px; max-width: 36em; line-height: 1.5; }
 .lp-privacy .lp-cta { flex: none; }
 .lp-foot { color: #8fa0d6; font-size: 14px; padding: 50px 0 36px; display: flex; justify-content: space-between; }
+.lp-foot-links { display: inline-flex; gap: 22px; }
+.lp-foot a.lp-link { color: #c7d2f2; text-decoration: underline; text-underline-offset: 3px; }
+.lp-foot a.lp-link:hover { color: #fff; }
 
 /* ---------- Task pages & popular tasks ---------- */
 .landing .lp-h1-task { font-size: clamp(38px, 5.6vw, 72px); max-width: 13em; }

@@ -175,7 +175,9 @@ export function applyActualText(items, libPage) {
     const along = (it) => it.transform[4] * u[0] + it.transform[5] * u[1];
     const first = its.reduce((m, it) => (along(it) < along(m) ? it : m));
     const end = Math.max(...its.map((it) => along(it) + (it.width || 0)));
-    out.push({ ...first, str: carry + text, width: end - along(first), hasEOL: its[its.length - 1].hasEOL });
+    // Keep a space drawn at the very start of the section (pdf.js glues it to the next glyph).
+    const before = /^\s/.test(its[0].str) && !/^\s/.test(text) ? ' ' : '';
+    out.push({ ...first, str: before + carry + text, width: end - along(first), hasEOL: its[its.length - 1].hasEOL });
     carry = '';
   };
   let text = '', carry = '';

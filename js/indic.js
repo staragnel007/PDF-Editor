@@ -48,6 +48,35 @@ export function languageOf(text, key = detectScript(text)) {
   return SCRIPTS[key].lang;
 }
 
+// Text read from a PDF sometimes comes back in drawing order or split apart: a vowel sign
+// drawn to the left of its letter (ெ in சொ, ि in कि) comes first, or a space lands between a
+// letter and its vowel sign (ச ொ). Put such text back into proper typing order.
+const PRE_BASE = '\u093f\u09bf\u09c7\u09c8\u0a3f\u0abf\u0b47\u0bc6\u0bc7\u0bc8\u0d46\u0d47\u0d48';
+const isConsonant = (cp) => { const k = scriptOf(cp); if (!k) return false; const o = cp - SCRIPTS[k].from; return (o >= 0x15 && o <= 0x39) || (o >= 0x58 && o <= 0x5f); };
+const isVirama = (c) => { const k = scriptOf(c.codePointAt(0)); return !!k && c.codePointAt(0) - SCRIPTS[k].from === 0x4d; };
+const isNukta = (c) => { const k = scriptOf(c.codePointAt(0)); return !!k && c.codePointAt(0) - SCRIPTS[k].from === 0x3c; };
+export function cleanText(str) {
+  if (!str || !/[\u0900-\u0d7f]/.test(str)) return str;
+  const chars = [...str.replace(/\s+(?=\p{M})/gu, '')]; // no space before a vowel sign or virama
+  const out = [];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i], prev = out[out.length - 1];
+    // A left-side vowel sign that doesn't follow a letter belongs after the next letter cluster.
+    if (PRE_BASE.includes(c) && !(prev && (isConsonant(prev.codePointAt(0)) || isVirama(prev) || isNukta(prev)))) {
+      let j = i + 1;
+      while (j < chars.length && isConsonant(chars[j].codePointAt(0))) {
+        j++;
+        if (j < chars.length && isNukta(chars[j])) j++;
+        if (j + 1 < chars.length && isVirama(chars[j]) && isConsonant(chars[j + 1].codePointAt(0))) { j++; continue; }
+        break;
+      }
+      if (j > i + 1) { out.push(...chars.slice(i + 1, j), c); i = j - 1; continue; }
+    }
+    out.push(c);
+  }
+  return out.join('').normalize('NFC');
+}
+
 // Older Hindi "typing" fonts store English letters that only look like Hindi, so the
 // real words can't be read back from the PDF.
 export const LEGACY_FONT = /kruti|devlys|chanakya|walkman|shivaji|akruti|baamini|vanavil|amarujala|dv[-_ ]?ttyogesh|aps[-_ ]?dv|agra|shusha|saral|krishna|gist|bhaskar|nai ?dunia/i;
@@ -63,6 +92,7 @@ export const familyOf = (key) => `"PL ${key}", sans-serif`;
 // and digits so a mixed line looks the same as it will be saved) and a fallback family
 // covering only Indian scripts (for typing boxes). Browsers only download what they use.
 (function addFontFaces() {
+  if (typeof document === 'undefined') return;
   const rules = [];
   for (const k of KEYS) {
     const s = SCRIPTS[k];
