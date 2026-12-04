@@ -61,14 +61,14 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=202612032040" />
+  <link rel="stylesheet" href="css/style.css?v=202612040856" />
 </head>
 <body class="is-landing">
   <header class="topbar">
     <a class="brand" id="brandLink" href="/" title="Back to the PDFsLab home page">
       <img src="assets/logo.svg" alt="" width="28" height="28" />
       <span>PDFsLab</span>
-      <span class="version" title="App version">v261203.2040</span>
+      <span class="version" title="App version">v261204.0856</span>
     </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -103,6 +103,9 @@
         </button>
         <button class="tool" data-tool="whiteout" title="White-out / erase content (W)">
           <svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="10" rx="1"/></svg><span>White-out</span>
+        </button>
+        <button class="tool" data-tool="check" title="Checkboxes: tap a box to put or remove an X (X)">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><span>Checkbox</span>
         </button>
         <button class="tool" data-tool="box" title="Rectangle outline (R)">
           <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12"/></svg><span>Box</span>
@@ -148,6 +151,9 @@
           </select>
         </label>
         <label title="Thickness (pt)"><input type="number" id="strokeWidth" min="0.25" max="50" step="0.25" value="2" /><small>pt</small></label>
+        <label title="Mark to put in a checkbox">Mark
+          <select id="checkMark"><option value="x">X</option><option value="tick">✓</option></select>
+        </label>
       </div>
 
       <div class="group nudge" id="nudgeGroup" role="group" aria-label="Move selected item" title="Move the selected item 1pt (hold Shift for 10pt). Arrow keys work too.">
@@ -166,16 +172,16 @@
           <button class="icon" id="deleteBtn" title="Delete selected (Del)" disabled><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
           <span class="sep"></span>
           <button class="icon" id="zoomOut" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-          <span id="zoomLabel">125%</span>
+          <button type="button" id="zoomLabel" title="Fit the page to the screen width">125%</button>
           <button class="icon" id="zoomIn" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
         </div>
     </div>
 
     <div class="actions" id="actions" hidden>
       <button class="ghost open-feedback" type="button" title="Tell us what to improve">Feedback</button>
-      <button class="secondary" id="openBtn">Open another</button>
+      <button class="secondary" id="openBtn">Open <span class="wide-only">another</span></button>
       <button class="primary" id="downloadBtn">
-        <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Download PDF
+        <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Download <span class="wide-only">PDF</span>
       </button>
     </div>
   </header>
@@ -455,6 +461,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="js/app.js?v=202612032040"></script>
+  <script type="module" src="js/app.js?v=202612040856"></script>
 </body>
 </html>

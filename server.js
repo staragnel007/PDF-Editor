@@ -120,7 +120,7 @@ function serveStatic(req, res, urlPath) {
 // ---------------------------------------------------------------------------
 
 const EVENT_TYPES = new Set(['visit', 'open', 'preview', 'download']);
-const TOOLS = new Set(['edittext', 'text', 'draw', 'line', 'highlight', 'whiteout', 'box', 'image', 'rotate', 'deletepage', 'indictype']);
+const TOOLS = new Set(['edittext', 'text', 'draw', 'line', 'highlight', 'whiteout', 'box', 'image', 'rotate', 'deletepage', 'indictype', 'check']);
 const MAX_ERRORS = 200;
 const MAX_FEEDBACK = 1000;
 const DAYS_KEPT = 400;

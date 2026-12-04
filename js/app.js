@@ -18,7 +18,7 @@ const { PDFDocument, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
         pushGraphicsState, popGraphicsState } = window.PDFLib;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4];
 const SANS = 'Helvetica, Arial, "Liberation Sans", sans-serif';
 const SERIF = '"Times New Roman", Times, "Liberation Serif", serif';
 const MONO = '"Courier New", Courier, "Liberation Mono", monospace';
@@ -56,7 +56,7 @@ const els = {
   popLang: $('popLang'), popWarn: $('popWarn'), popCands: $('popCands'), popTlLang: $('popTlLang'), popTlHint: $('popTlHint'), popRemove: $('popRemove'), popCancel: $('popCancel'), popApply: $('popApply'), popClose: $('popClose'),
   tip: $('hoverTip'), tipFont: $('tipFont'), editHint: $('editHint'), editHintClose: $('editHintClose'), lineStyle: $('lineStyle'), docStyleOpt: $('docStyleOpt'),
   preview: $('preview'), previewPages: $('previewPages'), previewInfo: $('previewInfo'),
-  tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'),
+  tabs: $('tabs'), tabEdit: $('tabEdit'), tabPreview: $('tabPreview'), previewDownload: $('previewDownload'), previewBack: $('previewBack'), color: $('color'), font: $('font'), fontSize: $('fontSize'), strokeWidth: $('strokeWidth'), checkMark: $('checkMark'),
   undo: $('undoBtn'), redo: $('redoBtn'), del: $('deleteBtn'),
   zoomIn: $('zoomIn'), zoomOut: $('zoomOut'), zoomLabel: $('zoomLabel'),
   open: $('openBtn'), download: $('downloadBtn'), imageBtn: $('imageBtn'),
@@ -344,7 +344,7 @@ async function renderCanvas(p) {
     c.style.width = vp.width + 'px';
     c.style.height = vp.height + 'px';
     c.getContext('2d').drawImage(off, 0, 0);
-    if (state.tool === 'edittext' || state.tool === 'line') loadLines(p);
+    if (LINE_TOOLS.has(state.tool)) loadLines(p);
   } catch (err) {
     if (err?.name !== 'RenderingCancelledException') {
       console.error(err);
@@ -370,6 +370,14 @@ function drawOverlay(p) {
       const [bx, by] = toScreen(p, l.x2, l.y2);
       svgEl('line', { class: 'vline', 'data-vline': i, x1: ax, y1: ay, x2: bx, y2: by,
         'stroke-width': Math.max(l.width * state.zoom + 8, 10) }, svg);
+    });
+  }
+  if (state.tool === 'check' && p.checkboxes) {
+    p.checkboxes.forEach((b, i) => {
+      const r = screenRect(p, b);
+      const pad = 3;
+      svgEl('rect', { class: 'cbox' + (checkboxShowsMark(p, b) ? ' on' : ''), 'data-cbox': i,
+        x: r.x - pad, y: r.y - pad, width: r.w + pad * 2, height: r.h + pad * 2, rx: 3 }, svg);
     });
   }
   if (state.tool === 'edittext' && p.lines) {
@@ -428,6 +436,18 @@ function drawObject(p, o, g) {
       svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: 'none',
         stroke: o.color, 'stroke-width': o.width * z }, g);
     }
+  } else if (o.type === 'check') {
+    const r = screenRect(p, o);
+    if (o.clear) {
+      // Clear the old mark but keep the box's border.
+      const i = Math.max(1, Math.min(r.w, r.h) * 0.14);
+      svgEl('rect', { x: r.x + i, y: r.y + i, width: r.w - 2 * i, height: r.h - 2 * i, fill: '#fff' }, g);
+    }
+    for (const [a, b] of checkStrokes(o)) {
+      const [ax, ay] = toScreen(p, a[0], a[1]), [bx, by] = toScreen(p, b[0], b[1]);
+      svgEl('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: o.color, 'stroke-width': checkWidth(o) * z, 'stroke-linecap': 'round' }, g);
+    }
+    svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, class: 'hit' }, g);
   } else if (o.type === 'path') {
     const pts = o.points.map(([x, y]) => toScreen(p, x, y).map((n) => n.toFixed(1)).join(',')).join(' ');
     svgEl('polyline', { points: pts, fill: 'none', stroke: 'transparent',
@@ -498,8 +518,19 @@ function measureText(o) {
 }
 
 // Bounding box of an object on screen, used for the selection outline.
+// The strokes of a check mark (X or ✓) inside a box, in PDF coordinates.
+function checkStrokes(o) {
+  if (o.mark === 'none') return [];
+  const x1 = Math.min(o.x1, o.x2), x2 = Math.max(o.x1, o.x2), y1 = Math.min(o.y1, o.y2), y2 = Math.max(o.y1, o.y2);
+  const w = x2 - x1, h = y2 - y1, i = Math.min(w, h) * 0.2;
+  const P = (fx, fy) => [x1 + i + (w - 2 * i) * fx, y1 + i + (h - 2 * i) * fy];
+  if (o.mark === 'tick') return [[P(0, 0.5), P(0.38, 0.1)], [P(0.38, 0.1), P(1, 0.95)]];
+  return [[P(0, 0), P(1, 1)], [P(0, 1), P(1, 0)]];
+}
+const checkWidth = (o) => Math.max(0.8, Math.min(Math.abs(o.x2 - o.x1), Math.abs(o.y2 - o.y1)) * 0.11);
+
 function objectScreenBox(p, o) {
-  if (o.type === 'rect' || o.type === 'image') return screenRect(p, o);
+  if (o.type === 'rect' || o.type === 'image' || o.type === 'check') return screenRect(p, o);
   if (o.type === 'line') {
     const [ax, ay] = toScreen(p, o.x1, o.y1);
     const [bx, by] = toScreen(p, o.x2, o.y2);
@@ -591,8 +622,9 @@ function updateButtons() {
   els.del.disabled = !state.selected;
   els.nudgeGroup.querySelectorAll('button').forEach((b) => { b.disabled = !state.selected; });
   els.zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
-  els.zoomOut.disabled = state.zoom <= ZOOMS[0];
-  els.zoomIn.disabled = state.zoom >= ZOOMS[ZOOMS.length - 1];
+  els.zoomLabel.title = 'Fit the page to the screen width';
+  els.zoomOut.disabled = state.zoom <= MIN_ZOOM + 0.001;
+  els.zoomIn.disabled = state.zoom >= MAX_ZOOM - 0.001;
 }
 
 // ---------- Selection ----------
@@ -670,11 +702,12 @@ const TOOL_PROPS = {
   text: ['color', 'font', 'fontSize'],
   draw: ['color', 'strokeWidth'],
   box: ['color', 'strokeWidth'],
+  check: ['color', 'checkMark'],
 };
 function showToolProps(tool) {
   const want = new Set(TOOL_PROPS[tool] || []);
   let any = false;
-  for (const key of ['color', 'font', 'fontSize', 'lineStyle', 'strokeWidth']) {
+  for (const key of ['color', 'font', 'fontSize', 'lineStyle', 'strokeWidth', 'checkMark']) {
     const label = els[key].closest('label');
     const on = want.has(key);
     label.hidden = !on;
@@ -683,8 +716,12 @@ function showToolProps(tool) {
   els.color.closest('.props').hidden = !any;
 }
 
+// The Checkbox tool has its own ink colour (dark, like a pen), separate from the other tools.
+let checkInk = '#1a1a1a', otherInk = null;
 function setTool(tool) {
   if (tool !== 'select' && state.pdf) trackTool(tool);
+  if (state.tool === 'check' && tool !== 'check') { checkInk = els.color.value; if (otherInk) els.color.value = otherInk; }
+  else if (tool === 'check' && state.tool !== 'check') { otherInk = els.color.value; els.color.value = checkInk; }
   closeTextEditor(false);
   showToolProps(tool);
   if (tool !== 'line') closeLineMenu();
@@ -695,7 +732,8 @@ function setTool(tool) {
   els.viewer.className = 'viewer tool-' + tool;
   if (tool !== 'select') select(null, null);
   updateEditHint();
-  if (tool === 'edittext' || tool === 'line') {
+  if (LINE_TOOLS.has(tool)) {
+    if (tool === 'check') { announced = -1; if (state.pages.every((p) => p.lines || !p.renderedKey)) announceCheckboxes(); }
     for (const p of state.pages) if (p.renderedKey) loadLines(p);
   }
   if (tool === 'edittext' && els.editHint.hidden) toast('Click text to edit · press & hold to drag it');
@@ -703,12 +741,40 @@ function setTool(tool) {
   hideHoverTip();
 }
 
+// Tools that need the page's text and drawings.
+const LINE_TOOLS = new Set(['edittext', 'line', 'check']);
+
+// Things a two-finger pinch/pan should stop (a stroke the first finger began, and so on).
+const dragCancellers = new Set();
+const cancelAllDrags = () => { for (const c of dragCancellers) c(); };
+
 function attachPointerHandlers(p) {
   const svg = p.svg;
   let drag = null;
 
+  // Undo whatever the current drag has done so far.
+  const cancelDrag = () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    clearTimeout(d.timer);
+    if (d.before && d.kind !== 'texttap' && d.kind !== 'checktap') restore(d.before);
+    state.dragId = null;
+    hoverDrag = false;
+    els.viewer.classList.remove('is-dragging');
+    for (const q of state.pages) if (q.viewport) drawOverlay(q);
+  };
+  dragCancellers.add(cancelDrag);
+
+  // While moving text or drawing, a finger must not scroll the page.
+  svg.addEventListener('touchmove', (e) => {
+    if (drag && drag.kind !== 'texttap' && drag.kind !== 'checktap' && !(drag.kind === 'textpick' && !drag.armed && !drag.moved)) e.preventDefault();
+  }, { passive: false });
+
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    // A second finger means pinch or pan, not another stroke.
+    if (pinch || (drag && e.pointerType === 'touch')) { cancelDrag(); return; }
     if (textEditor) {
       const keepGoing = (state.tool === 'edittext' && e.target.closest('.textline, .obj-text:not(.editing)')) ||
         (state.tool === 'text' && e.target.closest('.obj-text:not(.editing)'));
@@ -742,9 +808,11 @@ function attachPointerHandlers(p) {
         return; // let the page scroll on touch devices
       }
     } else if (tool === 'text') {
-      e.preventDefault();
       const objEl = e.target.closest('.obj-text');
       const o = objEl && p.objects.find((q) => q.id === objEl.dataset.id);
+      // On touch screens wait for the finger to lift, so a swipe can scroll the page instead.
+      if (e.pointerType === 'touch') { drag = { kind: 'texttap', o, x, y, start: [x, y] }; return; }
+      e.preventDefault();
       if (o) openTextEditor(p, 0, 0, o); // clicking existing text edits it
       else openTextEditor(p, x, y, null);
       return;
@@ -767,6 +835,10 @@ function attachPointerHandlers(p) {
         navigator.vibrate?.(15);
         toast('Now drag to move it. Let go to drop.');
       }, 380);
+    } else if (tool === 'check') {
+      // Tap a detected checkbox to tick or clear it; tap elsewhere to put a mark there.
+      drag = { kind: 'checktap', x, y, cbox: e.target.closest('.cbox')?.dataset.cbox, target: e.target };
+      if (e.pointerType === 'touch') return; // a swipe may scroll instead
     } else if (tool === 'line') {
       const vEl = e.target.closest('.vline');
       const start = toPdf(p, x, y);
@@ -797,6 +869,7 @@ function attachPointerHandlers(p) {
   svg.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const [x, y] = pointerPos(e, svg);
+    if (drag.kind === 'texttap' || drag.kind === 'checktap') { if (Math.hypot(x - drag.x, y - drag.y) > 10) drag = null; return; }
     const o = drag.o;
     if (drag.kind === 'draw') {
       if (Math.hypot(x - drag.last[0], y - drag.last[1]) < 1.5) return;
@@ -853,6 +926,21 @@ function attachPointerHandlers(p) {
     const d = drag;
     drag = null;
     if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+    if (d.kind === 'texttap') { if (e.type === 'pointerup') openTextEditor(p, d.o ? 0 : d.x, d.o ? 0 : d.y, d.o || null); return; }
+    if (d.kind === 'checktap') {
+      if (e.type !== 'pointerup') return;
+      if (d.cbox != null && p.checkboxes?.[+d.cbox]) { toggleCheckbox(p, p.checkboxes[+d.cbox]); return; }
+      // No checkbox here: tapping our own mark removes it; otherwise add a mark where tapped.
+      const hit = d.target?.closest?.('.obj-check');
+      const own = hit && p.objects.find((q) => q.id === hit.dataset.id);
+      if (own) { const before = snapshot(); p.objects = p.objects.filter((q) => q !== own); commit(before); drawOverlay(p); return; }
+      const s = 11 / state.zoom;
+      const [px, py] = toPdf(p, d.x, d.y);
+      toggleCheckbox(p, { x1: px - s / 2, y1: py - s / 2, x2: px + s / 2, y2: py + s / 2, marked: false });
+      return;
+    }
+    // The browser took over the touch to scroll: don't treat it as a tap.
+    if (e.type === 'pointercancel' && d.kind === 'textpick' && !d.armed) { clearTimeout(d.timer); return; }
     if (d.kind === 'textpick') {
       clearTimeout(d.timer);
       state.dragId = null;
@@ -1024,7 +1112,7 @@ function liftText(p, d) {
 }
 
 function moveObject(o, orig, dx, dy) {
-  if (o.type === 'rect' || o.type === 'image' || o.type === 'line') {
+  if (o.type === 'rect' || o.type === 'image' || o.type === 'line' || o.type === 'check') {
     o.x1 = orig.x1 + dx; o.x2 = orig.x2 + dx; o.y1 = orig.y1 + dy; o.y2 = orig.y2 + dy;
   } else if (o.type === 'text') {
     o.x = orig.x + dx; o.y = orig.y + dy;
@@ -1356,6 +1444,7 @@ async function loadLines(p) {
       } catch (err) { console.warn(err); }
     }
     p.lines = groupLines(items, tc.styles, (it) => blankKind(p, it));
+    p.checkboxes = await detectCheckboxes(p, p.vlines.squares || [], items, p.vlines, tc.styles);
     const scripts = new Set(p.lines.map((l) => l.script).filter(Boolean));
     if (scripts.size) {
       for (const k of scripts) { indic.loadScreenFont(k, false); indic.loadScreenFont(k, true); }
@@ -1366,7 +1455,171 @@ async function loadLines(p) {
     p.lines = [];
   }
   p.linesLoading = false;
-  if (state.tool === 'edittext' || state.tool === 'line') drawOverlay(p);
+  if (LINE_TOOLS.has(state.tool)) drawOverlay(p);
+  if (state.tool === 'check') announceCheckboxes();
+}
+
+// ---------- Checkboxes ----------
+// Finds checkboxes on a page: form checkbox fields, small squares drawn on the page (outlined,
+// a filled frame, or four short lines) and box symbols in the text (☐ ☑ ☒, Wingdings boxes).
+// Each one knows whether it's already marked: from the form, the symbol, or ink inside it.
+const BOX_EMPTY = /[☐□▢❏❐❑❒◻⬜]/u, BOX_MARKED = /[☑☒⊠]/u;
+const WINGDINGS_EMPTY = /[oq\u00a8\uf06f\uf071\uf0a8]/, WINGDINGS_MARKED = /[\u00fe\u00fd\uf0fe\uf0fd]/;
+async function detectCheckboxes(p, squares, items, segs, tcStyles) {
+  const found = [];
+  const add = (b) => {
+    const area = (r) => Math.max(0, r.x2 - r.x1) * Math.max(0, r.y2 - r.y1);
+    for (const f of found) {
+      const ov = { x1: Math.max(f.x1, b.x1), y1: Math.max(f.y1, b.y1), x2: Math.min(f.x2, b.x2), y2: Math.min(f.y2, b.y2) };
+      if (area(ov) > 0.4 * Math.min(area(f), area(b))) return; // already have it
+    }
+    found.push(b);
+  };
+  // Form checkbox fields.
+  try {
+    for (const a of await p.pdfPage.getAnnotations()) {
+      if (a.subtype !== 'Widget' || a.fieldType !== 'Btn' || !a.checkBox || !a.rect) continue;
+      const [x1, y1, x2, y2] = a.rect;
+      const on = a.fieldValue != null && a.fieldValue !== 'Off' && (a.exportValue == null || a.fieldValue === a.exportValue);
+      add({ x1: Math.min(x1, x2), y1: Math.min(y1, y2), x2: Math.max(x1, x2), y2: Math.max(y1, y2), kind: 'field', field: a.fieldName, marked: on });
+    }
+  } catch { /* no annotations */ }
+  // Squares drawn on the page.
+  const isLight = (c) => /^#?([ef][0-9a-f]){3}$/i.test(c || '');
+  for (const q of squares) {
+    if (q.stroke) { add({ ...q, kind: 'drawn' }); continue; }
+    if (isLight(q.color)) continue;
+    // A dark square with a lighter square just inside it is a frame.
+    const inner = squares.find((r) => r !== q && !r.stroke && isLight(r.color) && r.x1 > q.x1 && r.x2 < q.x2 && r.y1 > q.y1 && r.y2 < q.y2 &&
+      r.x1 - q.x1 < 4 && q.x2 - r.x2 < 4);
+    if (inner) add({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, kind: 'drawn' });
+  }
+  // Four short lines making a square.
+  const short = (segs || []).filter((l) => Math.hypot(l.x2 - l.x1, l.y2 - l.y1) <= 30);
+  const hs = short.filter((l) => Math.abs(l.y1 - l.y2) < 0.5).map((l) => ({ a: Math.min(l.x1, l.x2), b: Math.max(l.x1, l.x2), y: l.y1 }));
+  const vs = short.filter((l) => Math.abs(l.x1 - l.x2) < 0.5).map((l) => ({ a: Math.min(l.y1, l.y2), b: Math.max(l.y1, l.y2), x: l.x1 }));
+  if (hs.length < 400) {
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) {
+      const h1 = hs[i], h2 = hs[j];
+      const w = h1.b - h1.a, gap = Math.abs(h1.y - h2.y);
+      if (w < 4 || Math.abs(h2.a - h1.a) > 1 || Math.abs(h2.b - h1.b) > 1 || gap < w * 0.7 || gap > w * 1.43) continue;
+      const lo = Math.min(h1.y, h2.y), hi = Math.max(h1.y, h2.y);
+      const side = (x) => vs.some((v) => Math.abs(v.x - x) < 1 && v.a <= lo + 1 && v.b >= hi - 1);
+      if (side(h1.a) && side(h1.b)) add({ x1: h1.a, y1: lo, x2: h1.b, y2: hi, kind: 'drawn' });
+    }
+  }
+  // Box symbols in the text.
+  for (const it of items) {
+    if (!it.transform || !it.str) continue;
+    let wing = false;
+    try { const f = p.pdfPage.commonObjs.has(it.fontName) && p.pdfPage.commonObjs.get(it.fontName); wing = /wingdings|zapf|dingbat/i.test(f?.name || ''); } catch { /* not loaded */ }
+    const chars = [...it.str];
+    if (!chars.some((c) => BOX_EMPTY.test(c) || BOX_MARKED.test(c) || (wing && (WINGDINGS_EMPTY.test(c) || WINGDINGS_MARKED.test(c))))) continue;
+    const [a, b, , , e, f] = it.transform;
+    if (Math.abs(b) > 0.01 * Math.abs(a)) continue; // only upright text
+    const size = Math.hypot(it.transform[2], it.transform[3]);
+    // Where each letter sits along the line: measure the text, then scale to the PDF's width.
+    measureCtx.font = `${size}px ${tcStyles?.[it.fontName]?.fontFamily || 'sans-serif'}`;
+    const total = measureCtx.measureText(it.str).width || 1;
+    const k = (it.width || total) / total;
+    let pos = 0;
+    chars.forEach((c) => {
+      const adv = measureCtx.measureText(c).width * k;
+      const x = e + pos;
+      pos += adv;
+      const empty = BOX_EMPTY.test(c) || (wing && WINGDINGS_EMPTY.test(c));
+      const marked = BOX_MARKED.test(c) || (wing && WINGDINGS_MARKED.test(c));
+      if (!empty && !marked) return;
+      // Snap to the box's outline on the page image, searching only within this letter.
+      const guess = { x1: x, y1: f - size * 0.2, x2: x + adv, y2: f + size * 0.95 };
+      const tight = inkBounds(p, guess);
+      const ok = tight && (tight.x2 - tight.x1) > size * 0.35 && (tight.x2 - tight.x1) / (tight.y2 - tight.y1) > 0.6 && (tight.x2 - tight.x1) / (tight.y2 - tight.y1) < 1.6;
+      const s2 = Math.min(adv, size) * 0.8;
+      add({ ...(ok ? tight : { x1: x + (adv - s2) / 2, y1: f, x2: x + (adv + s2) / 2, y2: f + s2 }), kind: 'glyph', marked });
+    });
+  }
+  // Already marked? Look for ink inside the box (forms and symbols already told us).
+  for (const b of found) if (b.marked == null) b.marked = inkInside(p, b) > 0.05;
+  return found;
+}
+
+// The tight box around the ink inside a rectangle on the page image, in PDF coordinates.
+function inkBounds(p, r) {
+  const c = p.canvas;
+  if (!c?.width || !p.viewport) return null;
+  const sr = screenRect(p, r);
+  const k = c.width / p.viewport.width;
+  const x = Math.max(0, Math.floor(sr.x * k)), y = Math.max(0, Math.floor(sr.y * k));
+  const W = Math.min(c.width - x, Math.ceil(sr.w * k)), H = Math.min(c.height - y, Math.ceil(sr.h * k));
+  if (W < 3 || H < 3) return null;
+  let data;
+  try { data = c.getContext('2d', { willReadFrequently: true }).getImageData(x, y, W, H).data; } catch { return null; }
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const n = (j * W + i) * 4;
+    if (data[n] + data[n + 1] + data[n + 2] < 480 && data[n + 3] > 0) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  }
+  if (x1 < 0) return null;
+  const [ax, ay] = toPdf(p, (x + x0) / k, (y + y0) / k), [bx, by] = toPdf(p, (x + x1 + 1) / k, (y + y1 + 1) / k);
+  return { x1: Math.min(ax, bx), y1: Math.min(ay, by), x2: Math.max(ax, bx), y2: Math.max(ay, by) };
+}
+
+// Share of pixels inside a rectangle (inset from its border) that differ from the background.
+function inkInside(p, r) {
+  const c = p.canvas;
+  if (!c?.width || !p.viewport) return 0;
+  const inset = Math.min(r.x2 - r.x1, r.y2 - r.y1) * 0.24;
+  const s = screenRect(p, { x1: r.x1 + inset, y1: r.y1 + inset, x2: r.x2 - inset, y2: r.y2 - inset });
+  const k = c.width / p.viewport.width;
+  const x = Math.max(0, Math.floor(s.x * k)), y = Math.max(0, Math.floor(s.y * k));
+  const W = Math.min(c.width - x, Math.ceil(s.w * k)), H = Math.min(c.height - y, Math.ceil(s.h * k));
+  if (W < 2 || H < 2) return 0;
+  let data;
+  try { data = c.getContext('2d', { willReadFrequently: true }).getImageData(x, y, W, H).data; } catch { return 0; }
+  const counts = new Map();
+  let bg = [255, 255, 255], top = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const key = (data[i] >> 4) * 256 + (data[i + 1] >> 4) * 16 + (data[i + 2] >> 4);
+    const n = (counts.get(key) || 0) + 1; counts.set(key, n);
+    if (n > top) { top = n; bg = [data[i], data[i + 1], data[i + 2]]; }
+  }
+  let ink = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 150) ink++;
+  }
+  return ink / (W * H);
+}
+
+const boxKey = (b) => [b.x1, b.y1, b.x2, b.y2].map((n) => Math.round(n * 2)).join(',');
+
+// Tap a checkbox: put a mark in an empty one, clear a marked one; tap again to undo that.
+function toggleCheckbox(p, b) {
+  const before = snapshot();
+  const key = boxKey(b);
+  const existing = p.objects.find((o) => o.type === 'check' && o.key === key);
+  if (existing) p.objects = p.objects.filter((o) => o !== existing);
+  else {
+    p.objects.push({ id: uid(), type: 'check', key, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2,
+      mark: b.marked ? 'none' : els.checkMark.value, clear: !!b.marked, field: b.field || null, color: els.color.value });
+  }
+  commit(before);
+  trackTool('check');
+  drawOverlay(p);
+}
+
+// Whether a checkbox shows a mark right now (after any changes).
+function checkboxShowsMark(p, b) {
+  const o = p.objects.find((q) => q.type === 'check' && q.key === boxKey(b));
+  return o ? o.mark !== 'none' : b.marked;
+}
+
+let announced = 0;
+function announceCheckboxes() {
+  const pages = state.pages.filter((p) => !p.deleted && p.checkboxes);
+  const n = pages.reduce((sum, p) => sum + p.checkboxes.length, 0);
+  if (n === announced) return;
+  announced = n;
+  toast(n ? `Found ${n} checkbox${n === 1 ? '' : 'es'}. Tap one to tick it or clear it.` : 'No checkboxes found yet. Tap anywhere to add a mark.');
 }
 
 // ---------- Lines already drawn in the PDF ----------
@@ -1386,10 +1639,16 @@ function extractVectorLines(ops) {
   let st = { m: [1, 0, 0, 1, 0, 0], lw: 1, dash: [], phase: 0, cap: 0, stroke: '#000000', fill: '#000000' };
   const stack = [];
   const out = [];
+  out.squares = []; // small squares, possible checkboxes
+  let inAnnot = 0;
   const { fnArray, argsArray } = ops;
   for (let i = 0; i < fnArray.length && out.length < 4000; i++) {
     const fn = fnArray[i], args = argsArray[i];
     switch (fn) {
+      // Form fields and other annotations are drawn separately (and checkboxes among them are
+      // found from the form itself), so skip their drawings.
+      case OPS.beginAnnotation: inAnnot++; break;
+      case OPS.endAnnotation: inAnnot = Math.max(0, inAnnot - 1); break;
       case OPS.save: stack.push({ ...st }); break;
       case OPS.restore: if (stack.length) st = stack.pop(); break;
       case OPS.transform: st.m = mulM(st.m, args); break;
@@ -1408,6 +1667,7 @@ function extractVectorLines(ops) {
         }
         break;
       case OPS.constructPath: {
+        if (inAnnot) break;
         const [op, [buf]] = args;
         if (!buf) break;
         const isStroke = STROKES.has(op), isFill = FILLS.has(op);
@@ -1416,6 +1676,16 @@ function extractVectorLines(ops) {
         for (const sub of splitSubpaths(buf)) {
           if (sub.curved) continue;
           const pts = sub.pts.map(([x, y]) => applyM(st.m, x, y));
+          // A small axis-aligned square: maybe a checkbox (outlined, or a filled frame).
+          if (pts.length >= 4 && pts.length <= 5 && out.squares.length < 2000) {
+            const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+            const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+            const axis = pts.every((q, k) => { const r = pts[(k + 1) % pts.length]; return Math.abs(q[0] - r[0]) < 0.05 || Math.abs(q[1] - r[1]) < 0.05; });
+            if (axis && w >= 4 && h >= 4 && w <= 30 && h <= 30 && w / h > 0.7 && w / h < 1.43) {
+              out.squares.push({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys),
+                stroke: isStroke, color: isStroke ? st.stroke : st.fill });
+            }
+          }
           if (isStroke) {
             const width = Math.max(st.lw * scale, 0.5);
             const segs = [];
@@ -1763,14 +2033,74 @@ function deletePage(p) {
   toast('Page deleted. Press Undo to bring it back.');
 }
 
-function setZoom(z) {
+const MIN_ZOOM = 0.25, MAX_ZOOM = 4;
+
+// Change the zoom. `anchor` ({ x, y } on screen) stays over the same spot of the page;
+// without it, the page stays at the same place in the document.
+function setZoom(z, anchor = null, moveTo = anchor) {
+  z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
   closeTextEditor(false);
   const main = els.viewer.parentElement;
+  let pin = null;
+  if (anchor) {
+    const el = document.elementFromPoint(anchor.x, anchor.y)?.closest('.page');
+    const p = el && state.pages.find((q) => q.box === el);
+    if (p) { const r = el.getBoundingClientRect(); pin = { p, fx: (anchor.x - r.left) / r.width, fy: (anchor.y - r.top) / r.height }; }
+  }
   const ratio = main.scrollTop / Math.max(1, main.scrollHeight);
   state.zoom = z;
   for (const p of state.pages) layoutPage(p);
-  main.scrollTop = ratio * main.scrollHeight;
+  if (pin) {
+    const r = pin.p.box.getBoundingClientRect();
+    main.scrollLeft += r.left + pin.fx * r.width - moveTo.x;
+    main.scrollTop += r.top + pin.fy * r.height - moveTo.y;
+  } else main.scrollTop = ratio * main.scrollHeight;
   updateButtons();
+}
+
+// The zoom at which the widest page fills the screen width.
+function fitWidthZoom() {
+  const main = els.viewer.parentElement;
+  const widest = Math.max(...state.pages.filter((p) => !p.deleted).map((p) => p.pdfPage.getViewport({ scale: 1, rotation: viewRotation(p) }).width));
+  return widest > 0 ? (main.clientWidth - 24) / widest : 1;
+}
+
+// ---------- Pinch to zoom, two fingers to move (phones and tablets) ----------
+let pinch = null;
+{
+  const main = els.viewer.parentElement;
+  const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  main.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2 || els.viewer.hidden) return;
+    e.preventDefault();
+    cancelAllDrags();
+    closeTextEditor(false);
+    const m = mid(e.touches);
+    const vr = els.viewer.getBoundingClientRect();
+    pinch = { d0: dist(e.touches), m0: m, m, scale: 1, left: main.scrollLeft, top: main.scrollTop };
+    els.viewer.style.transformOrigin = `${m.x - vr.left}px ${m.y - vr.top}px`;
+  }, { passive: false });
+  main.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length < 2) return;
+    e.preventDefault();
+    pinch.m = mid(e.touches);
+    pinch.scale = Math.min(MAX_ZOOM / state.zoom, Math.max(MIN_ZOOM / state.zoom, dist(e.touches) / pinch.d0));
+    const dx = pinch.m.x - pinch.m0.x, dy = pinch.m.y - pinch.m0.y;
+    // Show the change straight away; the pages are redrawn sharp when the fingers lift.
+    els.viewer.style.transform = `translate(${dx}px, ${dy}px) scale(${pinch.scale})`;
+  }, { passive: false });
+  const finish = (e) => {
+    if (!pinch || e.touches.length >= 2) return;
+    const g = pinch;
+    pinch = null;
+    els.viewer.style.transform = '';
+    els.viewer.style.transformOrigin = '';
+    if (Math.abs(g.scale - 1) > 0.02) setZoom(state.zoom * g.scale, g.m0, g.m);
+    else { main.scrollLeft = g.left - (g.m.x - g.m0.x); main.scrollTop = g.top - (g.m.y - g.m0.y); }
+  };
+  main.addEventListener('touchend', finish);
+  main.addEventListener('touchcancel', finish);
 }
 
 // ---------- Export ----------
@@ -1813,6 +2143,25 @@ async function buildPdf() {
     page.node.wrapContentStreams(start, stop);
 
     for (const o of p.objects) {
+      if (o.type === 'check') {
+        // A form checkbox stays a working form field: just switch it on or off.
+        if (o.field) {
+          try {
+            const cb = doc.getForm().getCheckBox(o.field);
+            if (o.mark === 'none') cb.uncheck(); else cb.check();
+            continue;
+          } catch (err) { console.warn('Form checkbox not found, drawing the mark instead', err); }
+        }
+        const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2), w = Math.abs(o.x2 - o.x1), h = Math.abs(o.y2 - o.y1);
+        if (o.clear) {
+          const i = Math.max(0.6, Math.min(w, h) * 0.14);
+          page.drawRectangle({ x: x + i, y: y + i, width: w - 2 * i, height: h - 2 * i, color: rgb(1, 1, 1) });
+        }
+        for (const [a, b] of checkStrokes(o)) {
+          page.drawLine({ start: { x: a[0], y: a[1] }, end: { x: b[0], y: b[1] }, thickness: checkWidth(o), color: hexToRgb(o.color), lineCap: LineCapStyle.Round });
+        }
+        continue;
+      }
       if (o.type === 'line') {
         drawPdfLine(page, o);
       } else if (o.type === 'rect') {
@@ -2021,7 +2370,12 @@ function showEditor(fresh = false) {
   els.landing.classList.remove('drag');
   document.body.classList.remove('is-landing');
   els.viewer.hidden = false;
-  if (fresh) buildViewer();
+  if (fresh) {
+    // Phones: start with the page fitting the screen width.
+    const fit = fitWidthZoom();
+    state.zoom = Math.max(MIN_ZOOM, Math.min(1.25, fit));
+    buildViewer();
+  }
   for (const el of [els.toolbar, els.history, els.actions, els.tabs]) el.hidden = false;
   setMode('edit');
   document.title = state.fileName + ' · PDFs Lab';
@@ -2396,8 +2750,9 @@ els.nudgeGroup.addEventListener('click', (e) => {
   const [dx, dy] = b.dataset.nudge.split(',').map(Number);
   nudge(dx, dy, e.shiftKey ? 10 : 1);
 });
-els.zoomIn.addEventListener('click', () => setZoom(ZOOMS.find((z) => z > state.zoom) ?? state.zoom));
-els.zoomOut.addEventListener('click', () => setZoom([...ZOOMS].reverse().find((z) => z < state.zoom) ?? state.zoom));
+els.zoomIn.addEventListener('click', () => setZoom(ZOOMS.find((z) => z > state.zoom + 0.01) ?? MAX_ZOOM));
+els.zoomOut.addEventListener('click', () => setZoom([...ZOOMS].reverse().find((z) => z < state.zoom - 0.01) ?? MIN_ZOOM));
+els.zoomLabel.addEventListener('click', () => setZoom(fitWidthZoom()));
 els.download.addEventListener('click', download);
 
 document.addEventListener('keydown', (e) => {
@@ -2418,7 +2773,7 @@ document.addEventListener('keydown', (e) => {
   if (arrows[e.key] && state.selected) { e.preventDefault(); nudge(...arrows[e.key], e.shiftKey ? 10 : 1); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selected) { e.preventDefault(); deleteSelected(); } return; }
   if (e.key === 'Escape') { setTool('select'); select(null, null); return; }
-  const keyTool = { l: 'line', e: 'edittext', v: 'select', t: 'text', d: 'draw', h: 'highlight', w: 'whiteout', r: 'box' }[e.key.toLowerCase()];
+  const keyTool = { l: 'line', e: 'edittext', v: 'select', t: 'text', d: 'draw', h: 'highlight', w: 'whiteout', r: 'box', x: 'check' }[e.key.toLowerCase()];
   if (keyTool) setTool(keyTool);
   if (e.key.toLowerCase() === 'i') els.imageInput.click();
 });
