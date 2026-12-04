@@ -126,14 +126,14 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=202612040856" />
+  <link rel="stylesheet" href="/css/style.css?v=202612040909" />
 </head>
 <body class="is-landing" data-start-tool="edittext" data-type-lang="telu">
   <header class="topbar">
     <a class="brand" id="brandLink" href="/" title="Back to the PDFsLab home page">
       <img src="/assets/logo.svg" alt="" width="28" height="28" />
       <span>PDFsLab</span>
-      <span class="version" title="App version">v261204.0856</span>
+      <span class="version" title="App version">v261204.0909</span>
     </a>
 
     <div class="tabs" id="tabs" role="tablist" hidden>
@@ -475,6 +475,20 @@
     </form>
   </dialog>
 
+  <!-- Shown when the chosen file isn't a PDF -->
+  <dialog class="fb nf" id="notPdfDialog" aria-labelledby="nfTitle">
+    <form method="dialog">
+      <div class="nf-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 12.5l5 5M14.5 12.5l-5 5"/></svg></div>
+      <h2 id="nfTitle">Please upload a PDF</h2>
+      <p class="nf-what" id="nfWhat"></p>
+      <p class="fb-sub" id="nfTip"></p>
+      <div class="fb-foot">
+        <button class="secondary" value="close">Close</button>
+        <button class="primary" id="nfChoose" value="choose">Choose a PDF</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Line tool dropdown -->
   <div class="dd" id="lineMenu" role="dialog" aria-label="Line style" hidden>
     <div class="dd-head">Line type</div>
@@ -568,6 +582,6 @@
   <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loadingText">Loading…</span></div>
 
   <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
-  <script type="module" src="/js/app.js?v=202612040856"></script>
+  <script type="module" src="/js/app.js?v=202612040909"></script>
 </body>
 </html>

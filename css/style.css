@@ -542,6 +542,11 @@ body:not(.is-landing) main { touch-action: pan-x pan-y; }
 .fb-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .fb-status.error { color: var(--danger); }
 .fb-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+/* "Please upload a PDF" */
+.nf-icon { width: 44px; height: 44px; border-radius: 12px; background: #fdecec; display: grid; place-items: center; margin-bottom: 12px; }
+.nf-icon svg { width: 24px; height: 24px; fill: none; stroke: var(--danger); stroke-width: 1.8; }
+.nf-what { margin: 6px 0 8px; font-size: 15px; line-height: 1.45; }
+.nf-what b { overflow-wrap: anywhere; }
 
 /* ---------- Phones: a slimmer editor bar, so the page gets the room ---------- */
 @media (max-width: 640px) {

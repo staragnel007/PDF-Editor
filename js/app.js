@@ -61,6 +61,7 @@ const els = {
   zoomIn: $('zoomIn'), zoomOut: $('zoomOut'), zoomLabel: $('zoomLabel'),
   open: $('openBtn'), download: $('downloadBtn'), imageBtn: $('imageBtn'),
   toast: $('toast'), loading: $('loading'), loadingText: $('loadingText'),
+  notPdf: $('notPdfDialog'), nfWhat: $('nfWhat'), nfTip: $('nfTip'), nfChoose: $('nfChoose'),
 };
 
 // ---------- State ----------
@@ -175,10 +176,63 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 // ---------- Loading a PDF ----------
+// ---------- Not a PDF? Say what it is ----------
+// Looks at the first bytes of the file (not just its name), so a photo renamed to .pdf is caught too.
+async function whatIsFile(file) {
+  const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const ascii = String.fromCharCode(...head);
+  if (ascii.includes('%PDF-')) return null; // a PDF
+  const ext = (file.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || '').toLowerCase();
+  const starts = (...b) => b.every((v, i) => head[i] === v);
+  const type = file.type || '';
+  const image = (name) => ({ kind: 'image', label: `a photo or image (${name})` });
+  if (starts(0xff, 0xd8, 0xff)) return image('JPG');
+  if (starts(0x89, 0x50, 0x4e, 0x47)) return image('PNG');
+  if (ascii.startsWith('GIF8')) return image('GIF');
+  if (ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP') return image('WebP');
+  if (/^ftyp(heic|heix|hevc|mif1|msf1)/.test(ascii.slice(4, 12))) return image('HEIC');
+  if (ascii.startsWith('BM')) return image('BMP');
+  if (starts(0x49, 0x49, 0x2a, 0x00) || starts(0x4d, 0x4d, 0x00, 0x2a)) return image('TIFF');
+  if (/<svg[\s>]/i.test(ascii) || ext === 'svg') return image('SVG');
+  const office = {
+    docx: ['word', 'a Word document'], doc: ['word', 'a Word document'], odt: ['word', 'a text document (ODT)'], rtf: ['word', 'a Word/RTF document'],
+    xlsx: ['excel', 'an Excel spreadsheet'], xls: ['excel', 'an Excel spreadsheet'], ods: ['excel', 'a spreadsheet (ODS)'], csv: ['excel', 'a CSV spreadsheet'],
+    pptx: ['ppt', 'a PowerPoint presentation'], ppt: ['ppt', 'a PowerPoint presentation'], odp: ['ppt', 'a presentation (ODP)'],
+  };
+  if (office[ext]) return { kind: office[ext][0], label: office[ext][1] };
+  if (/^(video)\//.test(type) || /^(mp4|mov|avi|mkv|webm|3gp)$/.test(ext)) return { kind: 'other', label: 'a video' };
+  if (/^(audio)\//.test(type) || /^(mp3|wav|m4a|aac|ogg|opus)$/.test(ext)) return { kind: 'other', label: 'an audio file' };
+  if (starts(0x50, 0x4b, 0x03, 0x04) || /^(zip|rar|7z)$/.test(ext)) return { kind: 'zip', label: 'a ZIP or compressed file' };
+  if (/^(txt|md|json|xml|html?)$/.test(ext) || type.startsWith('text/')) return { kind: 'word', label: 'a text file' };
+  if (ext === 'pdf') return { kind: 'broken', label: 'a file named .pdf that isn’t really a PDF' };
+  return { kind: 'other', label: ext ? `a .${ext.toUpperCase()} file` : 'a file that isn’t a PDF' };
+}
+
+const NOT_PDF_TIPS = {
+  image: 'To edit a photo or scan, first save it as a PDF. On most phones: open the photo, tap Share or Print, and choose “Save as PDF”. On a computer, print it and choose “Microsoft Print to PDF” or “Save as PDF”.',
+  word: 'In Word or Google Docs choose File → Save As (or Download) → PDF, then open that PDF here.',
+  excel: 'In Excel or Google Sheets choose File → Save As (or Download) → PDF, then open that PDF here.',
+  ppt: 'In PowerPoint or Google Slides choose File → Save As (or Download) → PDF, then open that PDF here.',
+  zip: 'If the PDF is inside the ZIP file, unzip it first and then open the PDF here.',
+  broken: 'The file may be damaged or only renamed. Try downloading or exporting it again as a PDF.',
+  other: 'PDFsLab edits PDF files only. Save or export your document as a PDF, then open it here.',
+};
+
+function showNotPdf(file, what) {
+  els.nfWhat.textContent = '';
+  els.nfWhat.append('You chose ', Object.assign(document.createElement('b'), { textContent: file.name || 'a file' }),
+    `, which is ${what.label}. PDFsLab only opens PDF files.`);
+  els.nfTip.textContent = NOT_PDF_TIPS[what.kind] || NOT_PDF_TIPS.other;
+  track('notpdf');
+  if (els.notPdf.showModal) els.notPdf.showModal(); else toast('Please upload a PDF file.', true);
+}
+
 async function openFile(file) {
   if (!file) return;
-  if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
-    toast('Please choose a PDF file.', true);
+  const what = await whatIsFile(file).catch(() => null);
+  if (what) {
+    els.fileInput.value = '';
+    showNotPdf(file, what);
     return;
   }
   setLoading(true, 'Opening PDF…');
@@ -2447,6 +2501,7 @@ els.open.addEventListener('click', () => {
   els.fileInput.click();
 });
 els.fileInput.addEventListener('change', () => openFile(els.fileInput.files[0]));
+els.notPdf.addEventListener('close', () => { if (els.notPdf.returnValue === 'choose') els.fileInput.click(); });
 
 function confirmDiscard() {
   return window.confirm('Open another file? Edits you haven’t downloaded will be lost.');

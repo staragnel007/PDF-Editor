@@ -119,7 +119,7 @@ function serveStatic(req, res, urlPath) {
 // Stored data: daily counts, recent browser errors, feedback
 // ---------------------------------------------------------------------------
 
-const EVENT_TYPES = new Set(['visit', 'open', 'preview', 'download']);
+const EVENT_TYPES = new Set(['visit', 'open', 'preview', 'download', 'notpdf']);
 const TOOLS = new Set(['edittext', 'text', 'draw', 'line', 'highlight', 'whiteout', 'box', 'image', 'rotate', 'deletepage', 'indictype', 'check']);
 const MAX_ERRORS = 200;
 const MAX_FEEDBACK = 1000;
@@ -277,7 +277,7 @@ async function handleApi(req, res, urlPath) {
     if (!body) return send(res, 400, 'Bad request');
     const d = day();
     if (EVENT_TYPES.has(body.type)) {
-      d[body.type]++;
+      d[body.type] = (d[body.type] || 0) + 1;
       if (body.type === 'visit') countUnique(req);
     } else if (body.type === 'tool' && TOOLS.has(body.tool)) {
       d.tools[body.tool] = (d.tools[body.tool] || 0) + 1;
